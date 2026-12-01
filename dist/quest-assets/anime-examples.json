@@ -1,0 +1,158 @@
+[
+  {
+    "title": "Anime.js 3D logo animation (Three.js adapter)",
+    "source": "https://codepen.io/editor/juliangarnier/pen/019ef018-43bb-7333-a6aa-2360a6d0e59b",
+    "id": "EaZmNWa",
+    "preview": "https://019ef018-43bb-7333-a6aa-2360a6d0e59b.codepen.dev"
+  },
+  {
+    "title": "Anime.js Scramble Text timeline demo",
+    "source": "https://codepen.io/juliangarnier/pen/vEyYdXN",
+    "id": "vEyYdXN",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/vEyYdXN"
+  },
+  {
+    "title": "Anime.js Scramble Text playground",
+    "source": "https://codepen.io/juliangarnier/pen/gbLOvrw",
+    "id": "gbLOvrw",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/gbLOvrw"
+  },
+  {
+    "title": "Tween composition",
+    "source": "https://codepen.io/juliangarnier/pen/vENeqdN",
+    "id": "vENeqdN",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/vENeqdN"
+  },
+  {
+    "title": "Anime.js text splitter characters magnet",
+    "source": "https://codepen.io/juliangarnier/pen/pvjEzgz",
+    "id": "pvjEzgz",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/pvjEzgz"
+  },
+  {
+    "title": "Anime.js split text hover effects",
+    "source": "https://codepen.io/juliangarnier/pen/MYaeQRp",
+    "id": "MYaeQRp",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/MYaeQRp"
+  },
+  {
+    "title": "Anime.js text split addEffect demo",
+    "source": "https://codepen.io/juliangarnier/pen/XJmKEKE",
+    "id": "XJmKEKE",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/XJmKEKE"
+  },
+  {
+    "title": "Anime.js text split playground",
+    "source": "https://codepen.io/juliangarnier/pen/yyYJvWM",
+    "id": "yyYJvWM",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/yyYJvWM"
+  },
+  {
+    "title": "onScroll sticky",
+    "source": "https://codepen.io/juliangarnier/pen/RNwvWGe",
+    "id": "RNwvWGe",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/RNwvWGe"
+  },
+  {
+    "title": "Timeline 50K stars",
+    "source": "https://codepen.io/juliangarnier/pen/mydvebj",
+    "id": "mydvebj",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/mydvebj"
+  },
+  {
+    "title": "Timeline stress test",
+    "source": "https://codepen.io/juliangarnier/pen/mydvJvL",
+    "id": "mydvJvL",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/mydvJvL"
+  },
+  {
+    "title": "Timeline refresh starlings",
+    "source": "https://codepen.io/juliangarnier/pen/MYWLwZY",
+    "id": "MYWLwZY",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/MYWLwZY"
+  },
+  {
+    "title": "Timeline seemless loop",
+    "source": "https://codepen.io/juliangarnier/pen/YPzBXjE",
+    "id": "YPzBXjE",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/YPzBXjE"
+  },
+  {
+    "title": "onScroll responsive scope",
+    "source": "https://codepen.io/juliangarnier/pen/GgRzJMy",
+    "id": "GgRzJMy",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/GgRzJMy"
+  },
+  {
+    "title": "SVG line drawing",
+    "source": "https://codepen.io/juliangarnier/pen/PwoVqbE",
+    "id": "PwoVqbE",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/PwoVqbE"
+  },
+  {
+    "title": "Animatable follow cursor",
+    "source": "https://codepen.io/juliangarnier/pen/pvoGJjq",
+    "id": "pvoGJjq",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/pvoGJjq"
+  },
+  {
+    "title": "Layered CSS transforms",
+    "source": "https://codepen.io/juliangarnier/pen/YPzBXXp",
+    "id": "YPzBXXp",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/YPzBXXp"
+  },
+  {
+    "title": "Anime.js v4 Easings visualizer",
+    "source": "https://codepen.io/juliangarnier/pen/gbOqbVR",
+    "id": "gbOqbVR",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/gbOqbVR"
+  },
+  {
+    "title": "Draggable playground",
+    "source": "https://codepen.io/juliangarnier/pen/qEBgEPz",
+    "id": "qEBgEPz",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/qEBgEPz"
+  },
+  {
+    "title": "Clock playback controls",
+    "source": "https://codepen.io/juliangarnier/pen/azbXzWX",
+    "id": "azbXzWX",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/azbXzWX"
+  },
+  {
+    "title": "Canvas 2d animation",
+    "source": "https://codepen.io/juliangarnier/pen/ZYEwYBo",
+    "id": "ZYEwYBo",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/ZYEwYBo"
+  },
+  {
+    "title": "Advanced grid staggering",
+    "source": "https://codepen.io/juliangarnier/pen/GgRzgqp",
+    "id": "GgRzgqp",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/GgRzgqp"
+  },
+  {
+    "title": "Anime.js v4 logo animation",
+    "source": "https://codepen.io/juliangarnier/pen/VYwgYYO",
+    "id": "VYwgYYO",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/VYwgYYO"
+  },
+  {
+    "title": "Additive fireflies",
+    "source": "https://codepen.io/juliangarnier/pen/vEYbYwq",
+    "id": "vEYbYwq",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/vEYbYwq"
+  },
+  {
+    "title": "Additive creature",
+    "source": "https://codepen.io/juliangarnier/pen/JojxjwB",
+    "id": "JojxjwB",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/JojxjwB"
+  },
+  {
+    "title": "Anime.js V4 Template",
+    "source": "https://codepen.io/juliangarnier/pen/pvoGoxR",
+    "id": "pvoGoxR",
+    "preview": "https://codepen.io/juliangarnier/fullembedgrid/pvoGoxR"
+  }
+]

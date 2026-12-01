@@ -1,0 +1,239 @@
+[
+  {
+    "title": "Additive creature",
+    "path": "samples/additive-creature/index.html",
+    "category": "Animation",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/additive-creature",
+    "codepenId": "JojxjwB"
+  },
+  {
+    "title": "Additive fireflies",
+    "path": "samples/additive-fireflies/index.html",
+    "category": "Animation",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/additive-fireflies",
+    "codepenId": "vEYbYwq"
+  },
+  {
+    "title": "Advanced grid staggering",
+    "path": "samples/advanced-grid-staggering/index.html",
+    "category": "Animation",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/advanced-grid-staggering",
+    "codepenId": "GgRzgqp"
+  },
+  {
+    "title": "Follow the cursor",
+    "path": "samples/animatable-follow-cursor/index.html",
+    "category": "Interaction",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/animatable-follow-cursor",
+    "codepenId": "pvoGJjq"
+  },
+  {
+    "title": "Anime.js v4 logo animation",
+    "path": "samples/animejs-v4-logo-animation/index.html",
+    "category": "SVG",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/animejs-v4-logo-animation",
+    "codepenId": "VYwgYYO"
+  },
+  {
+    "title": "Accordion",
+    "path": "samples/auto-layout/accordion/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/accordion"
+  },
+  {
+    "title": "Cards",
+    "path": "samples/auto-layout/cards/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/cards"
+  },
+  {
+    "title": "Code",
+    "path": "samples/auto-layout/code/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/code"
+  },
+  {
+    "title": "Grid columns",
+    "path": "samples/auto-layout/grid-columns/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/grid-columns"
+  },
+  {
+    "title": "Animated navigation",
+    "path": "samples/auto-layout/nav/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/nav"
+  },
+  {
+    "title": "Scroll-driven layout",
+    "path": "samples/auto-layout/onscroll/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/onscroll"
+  },
+  {
+    "title": "Periodic table",
+    "path": "samples/auto-layout/periodic-table/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/periodic-table"
+  },
+  {
+    "title": "Planets",
+    "path": "samples/auto-layout/planets/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/planets"
+  },
+  {
+    "title": "To-do list layouts",
+    "path": "samples/auto-layout/todo-list/index.html",
+    "category": "Layout",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/auto-layout/todo-list"
+  },
+  {
+    "title": "Canvas 2D particles",
+    "path": "samples/canvas-2d/index.html",
+    "category": "Canvas & 3D",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/canvas-2d",
+    "codepenId": "ZYEwYBo"
+  },
+  {
+    "title": "Clock playback controls",
+    "path": "samples/clock-playback-controls/index.html",
+    "category": "Timeline",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/clock-playback-controls",
+    "codepenId": "azbXzWX"
+  },
+  {
+    "title": "Draggable infinite auto carousel",
+    "path": "samples/draggable-infinite-auto-carousel/index.html",
+    "category": "Interaction",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/draggable-infinite-auto-carousel"
+  },
+  {
+    "title": "Draggable mouse scroll snap carousel",
+    "path": "samples/draggable-mouse-scroll-snap-carousel/index.html",
+    "category": "Interaction",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/draggable-mouse-scroll-snap-carousel"
+  },
+  {
+    "title": "Draggable playground",
+    "path": "samples/draggable-playground/index.html",
+    "category": "Interaction",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/draggable-playground",
+    "codepenId": "qEBgEPz"
+  },
+  {
+    "title": "Irregular typewriter",
+    "path": "samples/irregular-playback-typewriter/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/irregular-playback-typewriter"
+  },
+  {
+    "title": "Layered CSS transforms",
+    "path": "samples/layered-css-transforms/index.html",
+    "category": "Animation",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/layered-css-transforms",
+    "codepenId": "YPzBXXp"
+  },
+  {
+    "title": "Responsive scroll scope",
+    "path": "samples/onscroll-responsive-scope/index.html",
+    "category": "Scroll",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/onscroll-responsive-scope",
+    "codepenId": "GgRzJMy"
+  },
+  {
+    "title": "Sticky scroll cards",
+    "path": "samples/onscroll-sticky/index.html",
+    "category": "Scroll",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/onscroll-sticky",
+    "codepenId": "RNwvWGe"
+  },
+  {
+    "title": "Stagger grid",
+    "path": "samples/stagger/index.html",
+    "category": "Animation",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/stagger"
+  },
+  {
+    "title": "SVG graph",
+    "path": "samples/svg-graph/index.html",
+    "category": "SVG",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/svg-graph"
+  },
+  {
+    "title": "SVG line drawing",
+    "path": "samples/svg-line-drawing/index.html",
+    "category": "SVG",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/svg-line-drawing",
+    "codepenId": "PwoVqbE"
+  },
+  {
+    "title": "Hover effects",
+    "path": "samples/text/hover-effects/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/text/hover-effects",
+    "codepenId": "MYaeQRp"
+  },
+  {
+    "title": "Scramble text playground",
+    "path": "samples/text/scramble/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/text/scramble",
+    "codepenId": "gbLOvrw"
+  },
+  {
+    "title": "Scramble text timeline",
+    "path": "samples/text/scramble-tl/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/text/scramble-tl",
+    "codepenId": "vEyYdXN"
+  },
+  {
+    "title": "Split effects",
+    "path": "samples/text/split-effects/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/text/split-effects",
+    "codepenId": "XJmKEKE"
+  },
+  {
+    "title": "Split playground",
+    "path": "samples/text/split-playground/index.html",
+    "category": "Text",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/text/split-playground",
+    "codepenId": "yyYJvWM"
+  },
+  {
+    "title": "Three.js transforms",
+    "path": "samples/threejs/transforms/index.html",
+    "category": "Canvas & 3D",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/threejs/transforms"
+  },
+  {
+    "title": "50K stars timeline",
+    "path": "samples/timeline-50K-stars/index.html",
+    "category": "Timeline",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/timeline-50K-stars",
+    "codepenId": "mydvebj"
+  },
+  {
+    "title": "Timeline refresh starlings",
+    "path": "samples/timeline-refresh-starlings/index.html",
+    "category": "Timeline",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/timeline-refresh-starlings",
+    "codepenId": "MYWLwZY"
+  },
+  {
+    "title": "Timeline seamless loop",
+    "path": "samples/timeline-seamless-loop/index.html",
+    "category": "Timeline",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/timeline-seamless-loop",
+    "codepenId": "YPzBXjE"
+  },
+  {
+    "title": "Timeline stress test",
+    "path": "samples/timeline-stress-test/index.html",
+    "category": "Timeline",
+    "source": "https://github.com/juliangarnier/anime/tree/v4.5.0/examples/timeline-stress-test",
+    "codepenId": "mydvJvL"
+  }
+]

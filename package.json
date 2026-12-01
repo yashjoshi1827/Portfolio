@@ -7,11 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "check": "node tests/check.mjs && node tests/publish.test.mjs && node tests/sync.test.mjs && node tests/database.test.mjs && node tests/quest.test.mjs",
     "build": "node scripts/build.mjs",
-    "publish:content": "node scripts/publish-content.mjs",
-    "prebuild": "node portfolio-source.cjs",
-    "precheck": "node portfolio-source.cjs",
-    "predev": "node portfolio-source.cjs",
-    "prepublish:content": "node portfolio-source.cjs"
+    "publish:content": "node scripts/publish-content.mjs"
   },
   "type": "module",
   "engines": {

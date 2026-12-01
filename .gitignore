@@ -1,0 +1,18 @@
+node_modules/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+private/
+local-backups/
+*text-export*.json
+*.zip
+.sites-runtime/
+
+# Cloud credentials and local environment files
+.env
+.env.*
+!.env.example

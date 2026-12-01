@@ -1,0 +1,8 @@
+Anime.js official examples, adapted from v4.5.0, commit 2c9cf8ea00329f6768c7d7902252ed977d75ce42.
+https://github.com/juliangarnier/anime/tree/v4.5.0/examples
+Copyright Julian Garnier. See licenses/animejs-MIT.txt.
+The example controls include tweaks 0.3.4 by Julian Garnier, distributed under licenses/tweaks-MIT.txt.
+The WebGL example includes Three.js 0.184.0 and its OrbitControls. See licenses/threejs-MIT.txt.
+Local adaptations resolve all modules and textures in the website, use system fonts, show original pixel illustrations in the card layout, omit the unavailable development inspector in Scramble Timeline, remove the upstream zoom restriction, and handle missing WebGL 2 support.
+
+The starling and stress-test scenes scale particle counts for small screens. The quest-variations directory contains five original adaptations with links to the source concepts in the gallery.
