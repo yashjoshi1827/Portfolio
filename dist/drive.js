@@ -62,7 +62,7 @@ export async function driveAction(action,{snapshot,restore}){
    const tracker=validate(data.tracker);
    if(!confirm('Replace this device’s personal workspace and habits with this backup?'))return;
    const attachments=data.files.map(({id,type,bytes})=>({id,blob:new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type})}));
-   await restore(data.records,attachments,tracker);localStorage.setItem('yash-motion-paused',String(data.paused===true));location.reload();return;
+   await restore(data.records,attachments,tracker);localStorage.setItem('studio-drive-dirty','yes');localStorage.setItem('yash-motion-paused',String(data.paused===true));location.reload();return;
   }
   if(action==='drive-connect'){
    const field=document.querySelector('#drive-client'),id=field.value.trim()||localStorage.getItem('portfolio-drive-client');
@@ -94,6 +94,6 @@ export async function driveAction(action,{snapshot,restore}){
   if(data.version!==1||!Array.isArray(data.index))throw Error('Unsupported save.');
   const tracker=validate(data.tracker),attachments=[];
   for(const item of data.index){const blob=await (await request(api+'/'+encodeURIComponent(item.fileId)+'?alt=media')).blob();attachments.push({id:item.id,blob:blob.slice(0,blob.size,item.type)})}
-  await restore(data.records,attachments,tracker);localStorage.setItem('yash-motion-paused',String(data.paused===true));location.reload();
+  await restore(data.records,attachments,tracker);localStorage.setItem('studio-drive-dirty','yes');localStorage.setItem('yash-motion-paused',String(data.paused===true));location.reload();
  }catch(e){status.textContent=e.message}finally{busy=false}
 }

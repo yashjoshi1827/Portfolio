@@ -1,16 +1,20 @@
-# Connect personal Google Drive storage
+# Connect the owner's Google Drive
 
-For immediate transfer without a Google client ID, open **Setup & export → Export backup**. Upload the resulting JSON file to your private Drive, download it on your phone and choose **Import backup**. This replaces the receiving device’s personal data. The backup contains readable notes and attachments.
+The portfolio opens in viewer mode until configured. Projects, skills, results and simulations ship with the code. User-created records and binary attachments live in the owner's private Google Drive application-data folder. The website and Android use the same Vercel API. Only explicitly published snapshots and PDFs enter the public feed. Leave the full marksheet private.
 
-For connected saves:
+1. Import the repository in Vercel. Use its root directory and the included build configuration. Note the final HTTPS origin. Deploy the **whole repository** so the api folder is included.
+2. In Google Cloud Console, create a project, enable the Google Drive API, and create a Google Auth Platform Web application client. Set the audience, and add yashjoshi1827@gmail.com as a test user when in testing. Request openid, email and https://www.googleapis.com/auth/drive.appdata. Register both redirect URIs exactly:
+   - http://localhost:4718/oauth
+   - https://YOUR-PRODUCTION-DOMAIN/api/portfolio?action=callback
+3. In a PowerShell window at the repository root, use Node 22 or later and run these lines. Enter your own client values locally.
 
-1. Create or select your own Google Cloud project. In **APIs & Services → Library**, enable **Google Drive API**.
-2. Open **Google Auth Platform**. Configure branding and contact details. For a personal Gmail account, select **External**, use the testing audience and add your own Google email to **Test users**. Under Data Access, add the Drive application-data scope `https://www.googleapis.com/auth/drive.appdata`.
-3. Under **Clients**, create a **Web application**. Add your production HTTPS origin (scheme and hostname only) to **Authorized JavaScript origins**. Add `http://localhost:4173` separately for local testing. Copy the public client ID.
-4. In the portfolio, open **Open workspace → Open on this device → Setup & export**. Paste the client ID and choose **Connect Google Drive**. Approve Google’s consent screen. The app keeps the access token in memory.
-5. On your first device, choose **Save to Drive**. On your phone, open the same website, enter the same client ID, connect the same account and choose **Load latest save**. Save before switching devices and load before editing on the other device. Each successful save creates a new snapshot. Simultaneous device edits do not merge.
-6. For daily use, install from Chrome’s **Install app** menu on Android or **Share → Add to Home Screen** in Safari on iPhone. After a successful save, edits on that device save again while the page is open and the session is authorized. After reopening or reconnecting, connect and choose Save or Load.
- 
-Drive holds private snapshots and attachment bytes in the app’s hidden data folder. GitHub and Vercel hold the website code. The personal workspace uses local browser storage and anyone using the same browser profile can open it. Existing Supabase accounts retain their separate workspace. Browser storage must be available for offline use.
+       $env:GOOGLE_CLIENT_ID = Read-Host 'Google Web client ID'
+       $env:GOOGLE_CLIENT_SECRET = Read-Host 'Google Web client secret'
+       node scripts/connect-drive.mjs
 
-Google references: https://developers.google.com/workspace/drive/api/guides/appdata and https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid
+4. Open the authorization URL printed in that terminal. Sign in as yashjoshi1827@gmail.com and approve access. The helper creates or reuses a Drive state file and writes a git-ignored .env.drive.local file. Copy its five variables into Vercel Project Settings → Environment Variables for Production. Add PORTFOLIO_ORIGIN with the HTTPS origin and no trailing slash. Redeploy. Keep the secret values out of GitHub, chat and Android. Google testing-mode refresh tokens can expire; repeat authorization if Google revokes access. Reuse the same Google project and state file to retain your data.
+5. Open the site, choose Admin workspace, and sign in. Public visitors can run experiments and read published documents. The owner can edit private content, publish or withdraw a document, and sign out. To migrate from the previous release, first keep a full exported backup, then use Workspace → Setup & export → Import backup if needed. When both stores have content, export the local copy before choosing which state to keep.
+6. To connect the APK, enter the same HTTPS origin in its Connect screen. For admin access, copy the 12-hour bearer key from the signed-in website under Setup & export → Connect Android. Treat that key as a password. Generate a new key after expiry. Viewer access needs only the deployed origin.
+7. In Projects or Articles, choose Add PDF. Choose the collection, save privately, and set reading progress. Publish PDF makes the document readable by public viewers. Save a private copy unless you have permission to share the paper.
+
+New edits on the web sync while open and online. Other active sessions poll for changes. Android refreshes on resume and periodically while active. Conflicting revisions are rejected; export local work before loading a newer version. Android owner editing requires connectivity. The static site and native offline portfolio are shipped as code. Drive stores changing content. Sites with prior Supabase deployment history should unset PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_KEY for this Drive configuration.

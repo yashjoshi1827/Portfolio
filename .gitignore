@@ -16,3 +16,12 @@ local-backups/
 .env
 .env.*
 !.env.example
+
+# Local development and Android signing material
+node_modules
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore
+*.p12

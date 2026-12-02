@@ -4,7 +4,7 @@ import {
   scrambleText, splitText, spring, stagger, waapi,
 } from './vendor/anime.esm.min.js';
 
-const studies = [
+export const studies = [
   ['array', 'Phased array', 'Stagger · timeline', 'A timing offset sends a wave across the array. Replay to see the phase shift travel.'],
   ['trace', 'Trace a circuit', 'SVG · motion path', 'Two copper traces connect the pads. Watch a pulse follow the upper trace from input to output.'],
   ['tuner', 'Spring tuner', 'Draggable · spring', 'Drag the pickup across the rail, or focus it and use the arrow keys. Home and End jump to either end.'],
@@ -186,7 +186,7 @@ function play(id, panel, run, scope, signal, finish) {
 }
 
 /** Owns only the supplied node. Call the returned function before removing or reusing it. */
-export function mountBoard(root, motionAllowed = () => true) {
+export function mountBoard(root, motionAllowed = () => true, selected) {
   const lifetime = new AbortController();
   let scope, interaction, token = 0;
   root.innerHTML = `<section class="mb-board" aria-label="Interactive motion studies">
@@ -226,6 +226,7 @@ export function mountBoard(root, motionAllowed = () => true) {
   chooser.addEventListener('change',()=>show(true),{signal:lifetime.signal});
   replay.addEventListener('click',()=>show(true),{signal:lifetime.signal});
   stop.addEventListener('click',()=>show(false),{signal:lifetime.signal});
+  if(selected){chooser.value=selected;chooser.closest("label").hidden=true}
   show(true);
   return () => { clear(); lifetime.abort(); root.replaceChildren(); };
 }

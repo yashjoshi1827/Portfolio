@@ -9,12 +9,13 @@ export function mountQuest(host,page,selectedProject) {
   const $=selector=>root.querySelector(selector);
   const listeners=new AbortController();
   const {signal}=listeners;
+  let scrollObserver;
   let data,dispose=null,generation=0,playing=[],timer,returnFocus=null,working=false;
   const channel='BroadcastChannel' in window?new BroadcastChannel('signal-quest-update'):null;
   function notify(msg){if(signal.aborted)return;$('#notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',3400)}
   function dialog(name,contents){const d=$('#editor');if(!d.open)returnFocus=root.activeElement;d.innerHTML='<div class="cardtop"><h2 id="dialog-title">'+esc(name)+'</h2><button type="button" class="icon" data-a="close" aria-label="Close dialog">'+ic('close')+'</button></div>'+contents;if(!d.open)d.showModal()}
   function close(){if($('#editor').open)$('#editor').close();if(returnFocus?.isConnected)returnFocus.focus();returnFocus=null}
-  function stop(){for(const a of playing)a.cancel();playing=[];dispose?.();dispose=null}
+  function stop(){scrollObserver?.disconnect();for(const a of playing)a.cancel();playing=[];dispose?.();dispose=null}
   function enter(){if(!allowed())return;const elements=root.querySelectorAll('#main>.heading,#main>.hero,.metric,#main .split>.card');if(elements.length)playing.push(animate(elements,{opacity:[.6,1],y:[7,0],duration:360,delay:stagger(35),ease:'out(3)'}))}
   function restoreFocus(attr,val,other){const nodes=root.querySelectorAll('['+attr+']');const next=[...nodes].find(el=>el.getAttribute(attr)===val&&(!other||el.dataset.date===other));next?.focus({preventScroll:true})}
   function draw(transition=false){
@@ -23,6 +24,8 @@ export function mountQuest(host,page,selectedProject) {
    const views={today:todayView,grid:gridView,insights:(s,u)=>insightView(s,u)+weeklyBreakdown(s,u),settings,notebook:()=>notebook(selectedProject),motion:labPage};
    $('#shell').innerHTML=shell(page,ui.today);$('#main').innerHTML=views[page](data,ui);
    if(transition)enter();
+   scrollObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;if(allowed())playing.push(animate(entry.target,{opacity:[.5,1],y:[10,0],duration:360,ease:'out(3)'}));scrollObserver.unobserve(entry.target)}});
+   root.querySelectorAll('.card,.quest-row,.metric').forEach(el=>scrollObserver.observe(el));
    if(page==='motion')mountLab($('#main')).then(fn=>{if(n===generation)dispose=fn;else fn?.()}).catch(()=>notify('The instrument could not start.'));
   }
   async function edit(change){data=await transact(change);if(!signal.aborted)channel?.postMessage('changed')}

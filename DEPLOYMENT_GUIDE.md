@@ -1,21 +1,7 @@
-# Deploy the engineering portfolio
+# Update the portfolio
 
-The source for this portfolio lives in [yashjoshi1827/Portfolio](https://github.com/yashjoshi1827/Portfolio). The website, ECE habit tracker and Motion Lab run with the files in this repository. Supabase is optional for the private owner workspace.
+Use PowerShell inside the existing Portfolio clone. First run git status --short and keep a copy of any uncommitted work. Extract the Studio source ZIP into the repository root. Confirm dist/ece-models.js, api/portfolio.js and android/settings.gradle exist. Run npm ci, npm run build and npm run check if Node 22+ is available.
 
-## First Vercel deployment
+Commit the entire repository with git add -A, git commit -m "Integrate Engineering Studio and native Android", and git push origin main. Make sure git remote -v identifies yashjoshi1827/Portfolio. The complete Android APK is in dist/downloads and is linked in the website footer.
 
-1. Open [New Project](https://vercel.com/new) and import the GitHub repository above.
-2. Keep the root at the repository root and select the **Other** framework preset. The included `vercel.json` installs dependencies with `npm ci --include=dev`, builds with `npm run build` and serves `dist`.
-3. Deploy the `main` branch. Open the production URL assigned by Vercel when the deployment shows **Ready**.
-
-## Future updates
-
-Open the repository on GitHub, press the period key to open the web editor, and change the desired files. Review the changes in Source Control, stage them with the plus sign and choose **Commit & Push** on `main`. Vercel builds the connected production branch automatically. Review the new commit in **Deployments**.
-
-For local development with Node.js 22 or later, run `npm ci`, `npm run build`, `npm run check` and `npm run dev`.
-
-## Check the published site
-
-Open the homepage, then **Daily tools**. Check a routine, refresh and verify the saved check-in. Undo the test by clicking the same routine. In **Motion Lab**, run one example and stop it. From **Projects**, open a project and choose **Prepare Notebook brief**.
-
-The tracker stores progress separately for each browser and website address. To move existing progress, export a backup in **Daily tools → Settings** on the old address and restore it on the new address. See [cloud setup](CLOUD_SETUP.md) to connect the private workspace.
+Import the repository into your Vercel account. Use the root directory and vercel.json defaults. Configure Drive using DRIVE_SETUP.md. Test in a private browser window: Home, Projects and Articles should be readable, the workspace should ask for sign-in, and public users should have no edit controls. Sign in separately as the owner, add a private PDF, mark it Reading, and publish it only when you want visitors to see it.

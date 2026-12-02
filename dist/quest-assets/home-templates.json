@@ -1,0 +1,166 @@
+[
+  {
+    "path": "samples/additive-creature/index.html",
+    "title": "Additive creature"
+  },
+  {
+    "path": "samples/additive-fireflies/index.html",
+    "title": "Additive fireflies"
+  },
+  {
+    "path": "samples/advanced-grid-staggering/index.html",
+    "title": "Advanced grid staggering"
+  },
+  {
+    "path": "samples/animatable-follow-cursor/index.html",
+    "title": "Follow the cursor"
+  },
+  {
+    "path": "samples/animejs-v4-logo-animation/index.html",
+    "title": "Anime.js v4 logo animation"
+  },
+  {
+    "path": "samples/auto-layout/accordion/index.html",
+    "title": "Accordion"
+  },
+  {
+    "path": "samples/auto-layout/cards/index.html",
+    "title": "Cards"
+  },
+  {
+    "path": "samples/auto-layout/code/index.html",
+    "title": "Code"
+  },
+  {
+    "path": "samples/auto-layout/grid-columns/index.html",
+    "title": "Grid columns"
+  },
+  {
+    "path": "samples/auto-layout/nav/index.html",
+    "title": "Animated navigation"
+  },
+  {
+    "path": "samples/auto-layout/onscroll/index.html",
+    "title": "Scroll-driven layout"
+  },
+  {
+    "path": "samples/auto-layout/periodic-table/index.html",
+    "title": "Periodic table"
+  },
+  {
+    "path": "samples/auto-layout/planets/index.html",
+    "title": "Planets"
+  },
+  {
+    "path": "samples/auto-layout/todo-list/index.html",
+    "title": "To-do list layouts"
+  },
+  {
+    "path": "samples/canvas-2d/index.html",
+    "title": "Canvas 2D particles"
+  },
+  {
+    "path": "samples/clock-playback-controls/index.html",
+    "title": "Clock playback controls"
+  },
+  {
+    "path": "samples/draggable-infinite-auto-carousel/index.html",
+    "title": "Draggable infinite auto carousel"
+  },
+  {
+    "path": "samples/draggable-mouse-scroll-snap-carousel/index.html",
+    "title": "Draggable mouse scroll snap carousel"
+  },
+  {
+    "path": "samples/draggable-playground/index.html",
+    "title": "Draggable playground"
+  },
+  {
+    "path": "samples/irregular-playback-typewriter/index.html",
+    "title": "Irregular typewriter"
+  },
+  {
+    "path": "samples/layered-css-transforms/index.html",
+    "title": "Layered CSS transforms"
+  },
+  {
+    "path": "samples/onscroll-responsive-scope/index.html",
+    "title": "Responsive scroll scope"
+  },
+  {
+    "path": "samples/onscroll-sticky/index.html",
+    "title": "Sticky scroll cards"
+  },
+  {
+    "path": "samples/stagger/index.html",
+    "title": "Stagger grid"
+  },
+  {
+    "path": "samples/svg-graph/index.html",
+    "title": "SVG graph"
+  },
+  {
+    "path": "samples/svg-line-drawing/index.html",
+    "title": "SVG line drawing"
+  },
+  {
+    "path": "samples/text/hover-effects/index.html",
+    "title": "Hover effects"
+  },
+  {
+    "path": "samples/text/scramble/index.html",
+    "title": "Scramble text playground"
+  },
+  {
+    "path": "samples/text/scramble-tl/index.html",
+    "title": "Scramble text timeline"
+  },
+  {
+    "path": "samples/text/split-effects/index.html",
+    "title": "Split effects"
+  },
+  {
+    "path": "samples/text/split-playground/index.html",
+    "title": "Split playground"
+  },
+  {
+    "path": "samples/threejs/transforms/index.html",
+    "title": "Three.js transforms"
+  },
+  {
+    "path": "samples/timeline-50K-stars/index.html",
+    "title": "50K stars timeline"
+  },
+  {
+    "path": "samples/timeline-refresh-starlings/index.html",
+    "title": "Timeline refresh starlings"
+  },
+  {
+    "path": "samples/timeline-seamless-loop/index.html",
+    "title": "Timeline seamless loop"
+  },
+  {
+    "path": "samples/timeline-stress-test/index.html",
+    "title": "Timeline stress test"
+  },
+  {
+    "path": "samples/quest-variations/index.html#logo",
+    "title": "Anime.js 3D logo animation (Three.js adapter)"
+  },
+  {
+    "path": "samples/quest-variations/index.html#compose",
+    "title": "Tween composition"
+  },
+  {
+    "path": "samples/quest-variations/index.html#magnet",
+    "title": "Anime.js text splitter characters magnet"
+  },
+  {
+    "path": "samples/quest-variations/index.html#ease",
+    "title": "Anime.js v4 Easings visualizer"
+  },
+  {
+    "path": "samples/quest-variations/index.html#starter",
+    "title": "Anime.js V4 Template"
+  }
+]

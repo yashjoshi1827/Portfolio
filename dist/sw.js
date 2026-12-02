@@ -1,5 +1,5 @@
-const CACHE='yash-review-v6-portfolio-drive';
-const ASSETS=["./drive.js","./simulations.js",
+const CACHE='yash-review-v8-studio';
+const ASSETS=["./ece-models.js","./studio.css","./studio-sync.js","./quest-assets/home-templates.json","./drive.js","./simulations.js",
  "./samples/quest-variations/index.html", "./samples/quest-variations/study.css", "./samples/quest-variations/study.js",
  "./",
  "./app.js",
