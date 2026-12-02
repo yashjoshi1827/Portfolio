@@ -58,7 +58,7 @@ function mobileLink(){
  const agent=navigator.userAgent||'';
  if(!/Android/i.test(agent)||agent.includes('PortfolioStudioMobile'))return '';
  const view=encodeURIComponent((location.hash.slice(1)||'home').split('?')[0]);
- const host='yashjoshi1827.vercel.app',fallback=encodeURIComponent('https://'+host+'/downloads/Engineering-Studio.apk');
+ const host=location.host,fallback=encodeURIComponent('https://'+host+'/downloads/Engineering-Studio.apk');
  return '<a href="intent://'+host+'/mobile/open?view='+view+'#Intent;scheme=https;package=dev.yash.portfolio.mobile;S.browser_fallback_url='+fallback+';end">Open in Android app ↗</a>';
 }
 const foot=()=>`<footer class="container foot"><span>Yash Joshi · Electronics & Communication Engineering</span><span>Built around the work. Updated as I learn.</span><div class="motion-tools"><button data-motion-toggle aria-pressed="false">Ⅱ Pause motion</button>${mobileLink()}<a href="./downloads/Engineering-Studio.apk" download>Download Android APK ↓</a></div><a href="${profile.github}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></footer>`;

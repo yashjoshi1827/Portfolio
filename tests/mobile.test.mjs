@@ -23,7 +23,7 @@ for(const [i,m] of localModels.entries()){
  }
 }
 const messages=[];
-const origin='https://yashjoshi1827.vercel.app';
+const origin='https://yashjoshiportfolio-zeta.vercel.app';
 const window={addEventListener:(event,cb)=>{if(event==='message')window.listener=cb}};
 class Anchor{click(){throw Error('Expected native export')}}
 const data=Buffer.alloc(78011,99);

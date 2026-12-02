@@ -5,7 +5,7 @@ The portfolio opens in viewer mode until configured. Projects, skills, results a
 1. Import the repository in Vercel. Use its root directory and the included build configuration. Note the final HTTPS origin. Deploy the **whole repository** so the api folder is included.
 2. In Google Cloud Console, create a project, enable the Google Drive API, and create a Google Auth Platform Web application client. Set the audience, and add yashjoshi1827@gmail.com as a test user when in testing. Request openid, email and https://www.googleapis.com/auth/drive.appdata. Register both redirect URIs exactly:
    - http://localhost:4718/oauth
-   - https://YOUR-PRODUCTION-DOMAIN/api/portfolio?action=callback
+   - https://yashjoshiportfolio-zeta.vercel.app/api/portfolio?action=callback
 3. In a PowerShell window at the repository root, use Node 22 or later and run these lines. Enter your own client values locally.
 
        $env:GOOGLE_CLIENT_ID = Read-Host 'Google Web client ID'
