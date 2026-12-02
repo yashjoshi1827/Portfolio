@@ -1,3 +1,12 @@
 .instrument{align-self:center;min-width:0;overflow:hidden}.instrument-select{display:block;padding:12px 18px;font:600 .76rem monospace;letter-spacing:.05em;color:#a6d9e4}.instrument-select select{margin-top:6px;width:100%;font:500 1rem system-ui}.instrument-stage{min-height:240px}.instrument-stage .signal-lab{border:0;box-shadow:none;border-radius:0}.instrument-stage .signal-lab>.lab-top,.instrument-stage .lab-tabs,.instrument-stage #simulator>.eyebrow,.instrument-stage #simulator>h2{display:none}.instrument-stage #simulator{padding:0;margin:0}.instrument-stage .bench-controls{padding:16px;border:0;border-radius:0;background:transparent}.instrument-stage [hidden]{display:none!important}.instrument-stage iframe{border:0;width:100%;height:345px;background:#101321}.skill-deck,.signal-path,.pdf-shelf{margin:2rem 0}.skill-grid,.pdf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px}.skill-grid article,.pdf-grid article,.signal-path li{border:1px solid #35394b;background:linear-gradient(145deg,#222532,#141823);border-radius:12px;padding:1.05rem}.skill-grid h3{font-size:1rem;margin:0 0 .7rem}.signal-path ol{padding:0;display:grid;grid-template-columns:repeat(3,1fr);list-style:none;gap:14px}.signal-path small{display:block;color:#83d8df;font:600 .72rem monospace;letter-spacing:.12em;margin-bottom:.65rem}.signal-path li{border-top:2px solid #89c7db}.pdf-grid .actions{gap:5px}#galleryForm label{display:grid;gap:.4rem;margin:.8rem 0}.instrument-stage .mb-board{color:#d6d8e0}.instrument-stage .mb-head{min-height:0}.instrument-stage .mb-head label{display:none}@media(max-width:700px){.signal-path ol{grid-template-columns:1fr}.instrument{width:100%}.hero>*{min-width:0}}
 
 .pdf-reader{width:100%;height:65vh;border:0}
+
+.android-shell .topbar,.android-shell .notice,.android-shell .foot{display:none}
+.android-shell .container{max-width:100%;padding-inline:16px}
+.android-shell .page-heading{padding-top:1rem}
+.android-shell .workspace{margin-top:0}
+.android-shell #main{scroll-margin-top:0}
+.android-shell .topbar:has(.navlinks){display:block;position:static}
+.android-shell .topbar .brand,.android-shell .topbar .nav>.button{display:none}
+.android-shell .navlinks{display:flex;overflow-x:auto;flex-wrap:nowrap;max-width:100%;padding-block:.3rem}

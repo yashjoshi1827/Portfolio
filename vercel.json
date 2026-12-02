@@ -70,5 +70,11 @@
       ]
     }
   ],
-  "installCommand": "npm ci --include=dev"
+  "installCommand": "npm ci --include=dev",
+  "rewrites": [
+    {
+      "source": "/mobile/open",
+      "destination": "/mobile-open.html"
+    }
+  ]
 }

@@ -5,6 +5,9 @@
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
- <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Yash · Engineering Studio" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/icon">
- <activity android:name=".Studio" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>
+ <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Portfolio Studio" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/icon">
+ <activity android:name="dev.yash.portfolio.Studio" android:exported="true" android:launchMode="singleTop"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+   <data android:scheme="https" android:host="yashjoshi1827.vercel.app" android:path="/mobile/open"/>
+  </intent-filter></activity></application>
 </manifest>

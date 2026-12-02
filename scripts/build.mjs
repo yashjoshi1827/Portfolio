@@ -1,3 +1,4 @@
+import {profile,skills,projects,paths} from '../dist/data.js';
 import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,3 +16,5 @@ for(const name of required){const file=path.join(root,'dist',name);if(!fs.exists
 for(const name of ['manifest.webmanifest','published-content.json'])JSON.parse(fs.readFileSync(path.join(root,'dist',name),'utf8'));
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 console.log(`Build verified: ${pkg.name} ${pkg.version}. Deploy the dist directory. Supabase client bundled locally.`);
+
+fs.writeFileSync(path.join(root,'dist/studio-catalog.json'),JSON.stringify({profile,skills,projects,paths}));
