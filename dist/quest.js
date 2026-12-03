@@ -59,7 +59,7 @@ export function mountQuest(host,page,selectedProject) {
   root.addEventListener('submit',async e=>{
    const form=e.target;if(!['habit-form','restore-form'].includes(form.id))return;e.preventDefault();if(working)return;working=true;
    try{
-    if(form.id==='restore-form'){const replacement=pendingBackup;if(!replacement)throw Error('Choose a backup first.');await edit(s=>{s.habits=replacement.habits});pendingBackup=null;notify('Backup restored')}
+    if(form.id==='restore-form'){const replacement=pendingBackup;if(!replacement)throw Error('Choose a backup first.');await edit(s=>{s.habits=replacement.habits;if(replacement.sections)s.sections=replacement.sections});pendingBackup=null;notify('Backup restored')}
     else{const fd=new FormData(form),id=form.dataset.id,name=String(fd.get('name')).trim(),today=key();
      if(!name)throw Error('Enter a habit name.');
      await edit(s=>{const existing=s.habits.find(h=>h.id===id);

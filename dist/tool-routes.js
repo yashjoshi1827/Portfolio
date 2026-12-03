@@ -2,8 +2,7 @@ export const toolsMenu = [
   ['today', 'dashboard', 'Daily dashboard'],
   ['grid', 'grid', 'Habit grid'],
   ['insights', 'insights', 'Insights'],
-  ['motion', 'motion', 'Motion Lab'],
-  ['notebook', 'notebook', 'Notebook guide'],
+  ['notebook', 'notebook', 'Notebook'],
   ['settings', 'settings', 'Settings'],
 ];
 

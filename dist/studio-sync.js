@@ -20,9 +20,9 @@ export async function syncNow(){
    if(!last){
     const {records}=await callbacks.snapshot(),tracker=await transact();
     const hasWorkspace=Object.values(records).some(list=>list.length);
-    const hasHabits=tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
+    const hasHabits=tracker.sections?.length||tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
     if(hasWorkspace||hasHabits){
-     const occupied=Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
+     const occupied=remote.state.tracker.sections?.length||Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
      if(occupied)throw Error('This device and Drive both contain work. Export a backup, then choose Load latest.');
      localStorage.setItem(revKey,remote.revision);changed();tell('Moving existing device records to Drive');return;
     }

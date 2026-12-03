@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
 android { namespace 'dev.yash.portfolio'; compileSdk 35
-    defaultConfig { applicationId 'dev.yash.portfolio.mobile'; minSdk 26; targetSdk 34; versionCode 3; versionName '2.1' }
+    defaultConfig { applicationId 'dev.yash.portfolio.mobile'; minSdk 26; targetSdk 34; versionCode 4; versionName '2.2' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }

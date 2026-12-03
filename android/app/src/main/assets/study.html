@@ -1,0 +1,273 @@
+<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulation lab</title><style>html{color-scheme:dark;background:#101b25}body{margin:0}.study.wide{border:0;border-radius:0}.study{background:#101b25;border:1px solid #354653;border-radius:18px;color:#e4efed;width:100%;min-width:0;padding:clamp(16px,3vw,32px);box-sizing:border-box;font:16px system-ui}.study header,.study figcaption{display:flex;justify-content:space-between;font:12px monospace;letter-spacing:.07em;color:#98b7c5}.study header b{color:#78e7c8}.study h2{font-size:clamp(23px,4vw,38px);margin:18px 0 4px}.study p{margin:0 0 16px;color:#bacbd0}.study-select,.study-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:14px;align-items:end}.study-select{margin-top:18px}.study label{display:grid;gap:7px;color:#c4d7dc;font-size:13px}.study select,.study input:not([type=range]):not([type=checkbox]),.study button,.study a{box-sizing:border-box;border:1px solid #40505d;background:#1c2b36;color:#edf6f5;border-radius:8px;padding:10px;font:inherit;width:100%}.study [hidden]{display:none}.study input{accent-color:#73efe1}.study figure{margin:12px 0 18px;background:#08131b;border-radius:12px;padding:10px}.study svg{width:100%;display:block}.study figcaption{letter-spacing:0;line-height:1.5}.study .compare{display:flex;align-items:center}.study.wide{max-width:1040px;margin:auto}.study input[type=range]{width:100%}.study a{text-align:center}.study-controls small{color:#ffbd93}
+.study .bit-strip{display:flex;gap:3px;flex-wrap:wrap}.study .bit-strip button{width:2.3em;padding:6px;font:14px monospace}.study .bit-strip [data-high="1"]{color:#73efe1;border-color:#529a97}.study .network{font:14px monospace;color:#91e9dd;padding:10px 0}.study [data-reading]{white-space:pre-wrap}.study-visual{display:flex;align-items:center;gap:12px;background:#142631;border-radius:12px;margin:12px 0;padding:4px 12px}.study-visual svg{width:62%;max-height:86px}.study-visual small{font:12px monospace;color:#a8c6cb}.study figure svg{touch-action:pan-y;cursor:crosshair}</style><body><script>(() => {
+  // dist/study-visual.js
+  function visual(id, model, k, component, x, value) {
+    const span = model[9] - model[8], level = Math.min(1, Math.max(0, (value - model[8]) / span));
+    const wire = 'fill="none" stroke="#91c4ca" stroke-width="2"';
+    let scene = "", caption = "";
+    if (id <= 2) {
+      const plate = id === 2 ? "M129 38q7 -22 14 0q7 -22 14 0q7 -22 14 0q7 -22 14 0" : "M150 22v32m10 -32v32";
+      scene = `<path ${wire} d="M40 38h24l5 -7 8 14 8 -14 8 14 6 -7h${id === 2 ? 30 : 51} M${id === 2 ? 185 : 160} 38h55v24H40V38 M${plate.slice(1)}"/><rect x="266" y="20" width="96" height="26" rx="3" fill="#253d47"/><rect x="269" y="23" height="20" width="${90 * level}" fill="#69d9cc"/>`;
+      caption = id === 2 ? "Inductor current" : "Capacitor charge";
+    } else if (id === 31) {
+      scene = `<path d="M46 49h75l25 -25h100l25 25h61" fill="none" stroke="#d4a06d" stroke-linejoin="round" stroke-width="${3 + 7 * k}"/>` + [46, 332].map((cx) => `<circle cx="${cx}" cy="49" r="13" fill="#cdad78"/><circle cx="${cx}" cy="49" r="5" fill="#101b25"/>`).join("");
+      caption = "Copper layer \xB7 top view";
+    } else if (id === 26) {
+      const pos = 198 + value * 60;
+      scene = `<path ${wire} d="M57 12v48m0 -22h15 ` + Array.from({ length: 14 }, (_, i) => `L${72 + (pos - 83) * (i + 1) / 14} ${i % 2 ? 46 : 30}`).join(" ") + ` L${pos} 38"/><circle cx="${pos}" cy="38" r="12" fill="#78e4d3"/>`;
+      caption = "Oscillator displacement";
+    } else if (id === 29) {
+      const phi = 2 * Math.PI * k * x / 1e3;
+      scene = [0, 1, 2].map((i) => {
+        const a = phi - 2 * Math.PI * i / 3, cx = 82 + i * 104;
+        return `<circle cx="${cx}" cy="37" r="25" ${wire} opacity=".4"/><path d="M${cx} 37l${24 * Math.cos(a)} ${-24 * Math.sin(a)}" stroke="${i === component ? "#73efe1" : "#698a97"}" stroke-width="3"/>`;
+      }).join("");
+      caption = "Phase A / B / C";
+    } else if (id === 22) {
+      const n = Math.round(k);
+      scene = Array.from({ length: n }, (_, i) => `<path d="M${66 + i * 240 / (n - 1)} 48v-19" ${wire}/><circle cx="${66 + i * 240 / (n - 1)}" cy="48" r="3" fill="#73efe1"/>`).join("");
+      caption = "Uniform linear array \xB7 half-wavelength spacing";
+    } else {
+      scene = Array.from({ length: 28 }, (_, i) => `<rect x="${35 + i * 11}" y="23" width="8" height="27" rx="2" fill="${i + 0.5 <= level * 28 ? "#73dcd3" : "#263e48"}"/>`).join("");
+      caption = "Output level \xB7 " + model[2];
+    }
+    return `<svg viewBox="0 0 390 74" aria-hidden="true">${scene}</svg><small>${caption}</small>`;
+  }
+
+  // dist/ece-models.js
+  var tau = 2 * Math.PI;
+  var sine = (x) => Math.sin(tau * x);
+  var bit = (x) => [1, 0, 1, 1, 0, 0, 1, 0][Math.min(7, Math.floor(x))];
+  var sinc = (x) => Math.abs(x) < 1e-8 ? 1 : Math.sin(x) / x;
+  var models = [
+    ["RC charging", "Time (ms)", "Capacitor voltage (V)", "Time constant (ms)", 1, 12, 4, 30, 0, 5, (x, k) => 5 * (1 - Math.exp(-x / k))],
+    ["RC discharge", "Time (ms)", "Capacitor voltage (V)", "Time constant (ms)", 1, 12, 4, 30, 0, 5, (x, k) => 5 * Math.exp(-x / k)],
+    ["RL step response", "Time (ms)", "Current (mA)", "Inductance (mH)", 10, 100, 40, 8, 0, 100, (x, k) => 100 * (1 - Math.exp(-50 * x / k))],
+    ["RLC ring-down", "Time (ms)", "Normalized voltage", "Decay rate (/ms)", 0.05, 1, 0.2, 10, -1, 1, (x, k) => Math.exp(-k * x) * Math.cos(tau * x * 0.6)],
+    ["RC low-pass", "Frequency (kHz)", "Gain (V/V)", "Cutoff (kHz)", 1, 10, 3, 20, 0, 1, (x, k) => 1 / Math.hypot(1, x / k)],
+    ["RC high-pass", "Frequency (kHz)", "Gain (V/V)", "Cutoff (kHz)", 1, 10, 3, 20, 0, 1, (x, k) => x / Math.hypot(k, x)],
+    ["Series resonance", "Frequency (kHz)", "Normalized current", "Quality factor", 1, 15, 4, 10, 0, 1, (x, k) => x ? 1 / Math.hypot(1, k * (x / 5 - 5 / x)) : 0],
+    ["Half-wave rectifier", "Time (ms)", "Output (V)", "Input peak (V)", 1, 5, 3, 6, 0, 5, (x, k) => Math.max(0, k * sine(x / 2) - 0.7)],
+    ["Bridge rectifier", "Time (ms)", "Output (V)", "Input peak (V)", 2, 8, 5, 6, 0, 8, (x, k) => Math.max(0, Math.abs(k * sine(x / 2)) - 1.4)],
+    ["Diode clipper", "Time (ms)", "Output (V)", "Clamp level (V)", 0.5, 4, 2, 6, -4, 4, (x, k) => Math.max(-k, Math.min(k, 4 * sine(x / 2)))],
+    ["Inverting amplifier", "Time (ms)", "Output (V)", "Gain magnitude", 1, 12, 3, 6, -5, 5, (x, k) => Math.max(-5, Math.min(5, -k * sine(x / 2)))],
+    ["Comparator", "Time (ms)", "Output (V)", "Threshold (V)", -1, 1, 0.3, 5, 0, 5, (x, k) => sine(x) > k ? 5 : 0],
+    ["Amplitude modulation", "Time (ms)", "Amplitude", "Modulation index", 0, 1, 0.6, 6, -2, 2, (x, k) => (1 + k * sine(x / 3)) * sine(2 * x)],
+    ["Frequency modulation", "Time (ms)", "Amplitude", "Modulation index", 0, 6, 2, 6, -1, 1, (x, k) => Math.sin(tau * 2 * x + k * sine(x / 3))],
+    ["Binary ASK", "Bit intervals", "Amplitude", "Carrier cycles / bit", 1, 5, 2, 7.999, -1, 1, (x, k) => bit(x) * sine(k * x)],
+    ["Binary FSK", "Bit intervals", "Amplitude", "Mark cycles / bit", 2, 6, 3, 7.999, -1, 1, (x, k) => sine((bit(x) ? Math.round(k) : 1) * x)],
+    ["Binary PSK", "Bit intervals", "Amplitude", "Carrier cycles / bit", 1, 5, 2, 7.999, -1, 1, (x, k) => (bit(x) ? 1 : -1) * sine(Math.round(k) * x)],
+    ["PWM generator", "Time (ms)", "Output (V)", "Duty cycle (%)", 5, 95, 50, 5, 0, 3.3, (x, k) => x % 1 < k / 100 ? 3.3 : 0],
+    ["Sample and hold", "Time (ms)", "Held amplitude", "Sample rate (kHz)", 0.5, 12, 4, 5, -1, 1, (x, k) => sine(Math.floor(x * k) / k * 0.8)],
+    ["PCM quantizer", "Time (ms)", "Quantized amplitude", "Resolution (bits)", 1, 8, 3, 4, -1, 1, (x, k) => {
+      const n = 2 ** Math.round(k) - 1;
+      return 2 * Math.round(n * (1 + sine(x / 2)) / 2) / n - 1;
+    }],
+    ["Two-tone beating", "Time (s)", "Sum amplitude", "Tone separation (Hz)", 1, 8, 3, 1, -2, 2, (x, k) => sine(20 * x) + sine((20 + k) * x)],
+    ["Standing wave envelope", "Distance (wavelengths)", "Voltage magnitude", "Reflection magnitude", 0, 1, 0.5, 2, 0, 2, (x, k) => Math.sqrt(1 + k * k + 2 * k * Math.cos(2 * tau * x))],
+    ["Broadside array", "Angle from array axis (\xB0)", "Normalized field", "Elements", 2, 16, 4, 180, 0, 1, (x, k) => {
+      const n = Math.round(k), a = Math.PI / 2 * Math.cos(x * Math.PI / 180);
+      return Math.abs(sinc(n * a) / sinc(a));
+    }],
+    ["Diffusion profile", "Depth (\xB5m)", "Relative excess density", "Diffusion length (\xB5m)", 1, 15, 5, 30, 0, 1, (x, k) => Math.exp(-x / k)]
+  ];
+
+  // dist/study-models.js
+  var subjects = ["Mathematics", "Theoretical Physics", "Communication Systems", "Power Systems", "Control Systems", "Analog and Digital Circuits", "PCB Designing", "MATLAB Simulations and Others"];
+  var tau2 = 2 * Math.PI;
+  var extra = [
+    [0, "Fourier synthesis", "Phase (rad)", "Amplitude", "Odd harmonics", 1, 15, 3, tau2, -1.4, 1.4, (x, n) => Array.from({ length: n }, (_, i) => 4 / Math.PI * Math.sin((2 * i + 1) * x) / (2 * i + 1)).reduce((a, b) => a + b, 0), "Add odd harmonics and watch the corners of a square wave emerge."],
+    [0, "Polynomial family", "x", "y", "Quadratic coefficient", -2, 2, 1, 2, -8, 8, (x, k) => k * x * x, "Change the curvature and probe the value at a fixed x."],
+    [1, "Damped oscillator", "Time (s)", "Displacement (m)", "Damping rate (/s)", 0, 3, 0.5, 6, -1, 1, (x, k) => Math.exp(-k * x) * Math.cos(tau2 * x), "Observe how quickly energy leaves an oscillating system."],
+    [2, "Gaussian random variable", "Value", "Probability density", "Standard deviation", 0.3, 2, 1, 8, 0, 1.4, (x, k) => Math.exp(-0.5 * ((x - 4) / k) ** 2) / (k * Math.sqrt(tau2)), "Spread probability around a fixed mean of four. The area over the full real line stays one."],
+    [3, "Feeder voltage drop", "Load current (A)", "Load voltage (V)", "Loop resistance (\u03A9)", 0.1, 3, 1, 30, 120, 240, (x, k) => 230 - x * k, "Follow a 230 V DC feeder as load current increases."],
+    [3, "Three-phase supply", "Time (ms)", "Phase voltage (V)", "Frequency (Hz)", 40, 65, 50, 40, -350, 350, (x, k) => 325 * Math.sin(tau2 * k * x / 1e3), "Switch phases to inspect the 120\xB0 electrical separation."],
+    [4, "Second-order step", "Time (s)", "Normalized output", "Damping ratio", 0.1, 0.95, 0.4, 6, 0, 2, (x, z) => 1 - Math.exp(-3 * z * x) * (Math.cos(3 * Math.sqrt(1 - z * z) * x) + z / Math.sqrt(1 - z * z) * Math.sin(3 * Math.sqrt(1 - z * z) * x)), "Raise the damping ratio and compare overshoot against the reference trace."],
+    [6, "Copper trace resistance", "Trace length (mm)", "Resistance (m\u03A9)", "Track width (mm)", 0.15, 2, 0.5, 100, 0, 680, (x, w) => 0.0172 * x / (w * 0.035), "Change trace width or copper weight and measure end-to-end resistance at room temperature."],
+    [7, "Euler solver", "Time (s)", "State estimate", "Integration step (s)", 0.05, 0.8, 0.25, 4, 0, 1, (x, h) => (1 - h) ** Math.floor(x / h), "Explore forward Euler integration of dy/dt = \u2212y with y(0) = 1. Compare the staircase to the exact solution."]
+  ];
+  var hints = ["Increase the time constant to slow capacitor charging.", "Compare the time required to discharge the capacitor.", "Increase inductance and inspect the slower current rise.", "Increase decay to suppress later oscillations.", "Raise cutoff to pass more high-frequency content.", "Raise cutoff to attenuate a wider low-frequency band.", "Increase Q to narrow the resonant peak.", "Swap diode material to change forward drop.", "Compare the two conducting diode drops across a bridge.", "Move the clamp level and inspect the flat peaks.", "Increase gain until the output reaches its supply rails.", "Move the threshold and measure the high interval.", "Increase modulation depth and inspect the envelope.", "Increase index and inspect the spacing of carrier cycles.", "Edit the bits and watch the carrier switch on and off.", "Edit the bits and compare mark and space frequencies.", "Flip one bit and inspect the carrier phase reversal.", "Change duty cycle to widen the high pulse.", "Reduce sample rate and inspect the held levels.", "Decrease resolution to expose quantization steps.", "Separate the two tones to speed up the beats.", "Raise reflection magnitude to deepen the standing-wave minima.", "Increase the number of elements to narrow the main lobe.", "Increase diffusion length to extend the carrier profile."];
+  var catalog = models.map((model, i) => ({ id: i, model, subject: i < 12 || i === 17 ? 5 : i === 20 || i === 21 || i === 23 ? 1 : 2, hint: hints[i] })).concat(extra.map(([subject, ...row], i) => ({ id: i + models.length, subject, model: row.slice(0, -1), hint: row.at(-1) })));
+  function choices(id) {
+    if ([7, 8].includes(id)) return ["Silicon \xB7 0.70 V", "Schottky \xB7 0.30 V", "Ideal diode"];
+    if ([0, 1].includes(id)) return ["1 \xB5F capacitor", "2.2 \xB5F capacitor", "4.7 \xB5F capacitor"];
+    if (id === 29) return ["Phase A", "Phase B", "Phase C"];
+    if (id === 31) return ["35 \xB5m copper", "70 \xB5m copper"];
+    return [];
+  }
+  function sample(id, x, k, part, bits) {
+    if (id === 0 || id === 1) {
+      const t = k * [1, 2.2, 4.7][part];
+      return 5 * (id === 0 ? 1 - Math.exp(-x / t) : Math.exp(-x / t));
+    }
+    if (id === 7 || id === 8) {
+      const input = k * Math.sin(Math.PI * x), drop = [0.7, 0.3, 0][part];
+      return Math.max(0, id === 7 ? input - drop : Math.abs(input) - 2 * drop);
+    }
+    if (id >= 14 && id <= 16) {
+      const bit2 = Number(bits[Math.min(bits.length - 1, Math.floor(x))]);
+      const wave = Math.sin(tau2 * k * x);
+      return id === 14 ? bit2 * wave : id === 15 ? Math.sin(tau2 * (bit2 ? k : 1) * x) : (bit2 ? 1 : -1) * wave;
+    }
+    if (id === 29) return 325 * Math.sin(tau2 * k * x / 1e3 - part * tau2 / 3);
+    return catalog[id].model.at(-1)(x, k) / (id === 31 && part === 1 ? 2 : 1);
+  }
+
+  // dist/simulations.js
+  var bitsDefault = "10110010";
+  var options = (items) => items.map(([value, name]) => `<option value="${value}">${name}</option>`).join("");
+  function bench(expanded = false) {
+    return `<section id="instrument" class="study ${expanded ? "wide" : ""}" aria-label="Interactive simulation lab"><header><span>YJ / STUDY BENCH</span><b>\u25CF LIVE</b></header><div class="study-select"><label>Subject<select data-subject>${options(subjects.map((s, i) => [i, s]))}</select></label><label>Experiment<select data-model></select></label></div><h2 data-name></h2><p data-hint></p><div class="study-visual" data-scene></div><div data-diagram></div><figure><svg viewBox="0 0 600 216" role="img" aria-label="Live model response"><defs><pattern id="scope-grid" width="36" height="28" patternUnits="userSpaceOnUse"><path d="M36 0H0V28" fill="none" stroke="#263643"/></pattern></defs><rect x="40" y="12" width="546" height="168" fill="url(#scope-grid)"/><g fill="#9bb6bf" font-size="12"><text x="2" y="23" data-hi></text><text x="2" y="179" data-lo></text><text x="40" y="201">0</text><text x="586" y="201" text-anchor="end" data-end></text></g><path data-ref fill="none" stroke="#e6ab74" stroke-dasharray="4 5"/><path data-wave fill="none" stroke="#73efe1" stroke-width="2.4"/><circle data-point r="4" fill="#fff"/></svg><figcaption data-reading></figcaption></figure><div class="study-controls"><label><span data-label></span><input data-knob type="range"></label><label data-part-wrap>Component / configuration<select data-part></select></label><label data-bits-wrap>Input bits (1\u201316)<input data-bits maxlength="16" value="${bitsDefault}" pattern="[01]{1,16}"><small data-error role="status"></small></label>${expanded ? '<label>Measurement cursor<input data-probe type="range" min="0" max="100" value="50"></label><label class="compare"><input type="checkbox" data-compare checked> Show reference trace</label><button data-sweep>Play measurement sweep</button><button data-reset>Reset experiment</button>' : '<a class="button" data-open>Open full study \u2197</a>'}</div></section>`;
+  }
+  function mountBench(initial = 0) {
+    const root = document.querySelector("#instrument");
+    if (!root) return;
+    const q = (s) => root.querySelector("[data-" + s + "]"), subject = q("subject"), pick = q("model"), knob = q("knob"), bits = q("bits"), part = q("part");
+    let id = catalog[initial]?.id ?? 0, pattern = bitsDefault;
+    let cursor = 50, sweep = 0;
+    function stop() {
+      cancelAnimationFrame(sweep);
+      sweep = 0;
+      if (q("sweep")) q("sweep").textContent = "Play measurement sweep";
+    }
+    function draw() {
+      const strip = q("diagram");
+      strip.replaceChildren();
+      if (id >= 14 && id <= 16) {
+        strip.className = "bit-strip";
+        for (const [i, digit] of [...pattern].entries()) {
+          const cell = document.createElement("button");
+          cell.textContent = digit;
+          cell.type = "button";
+          cell.setAttribute("aria-label", "Flip bit " + (i + 1));
+          cell.dataset.high = digit;
+          cell.onclick = () => {
+            pattern = pattern.slice(0, i) + (digit === "1" ? "0" : "1") + pattern.slice(i + 1);
+            bits.value = pattern;
+            q("error").textContent = "";
+            draw();
+            strip.children[i]?.focus();
+          };
+          strip.append(cell);
+        }
+      } else if (id <= 1) {
+        strip.className = "network";
+        strip.textContent = (id === 0 ? "5 V step" : "Discharge") + "  \u2500\u2500  R " + knob.value + " k\u03A9  \u2500\u2500  C " + [1, 2.2, 4.7][+part.value] + " \xB5F   \xB7   \u03C4 = " + (+knob.value * [1, 2.2, 4.7][+part.value]).toFixed(2) + " ms";
+      } else {
+        strip.className = "";
+      }
+      const m = catalog[id].model, k = +knob.value, probe = +(q("probe")?.value ?? cursor) / 100, digital = id >= 14 && id <= 16, end = digital ? pattern.length : m[7];
+      const y = (v) => 180 - 168 * (v - m[8]) / (m[9] - m[8]);
+      const response = (x) => sample(id, x, k, +part.value, pattern);
+      const path = (fn) => Array.from({ length: 1001 }, (_, i) => (i ? "L" : "M") + (40 + 546 * i / 1e3).toFixed(1) + " " + y(fn(end * i / 1e3)).toFixed(2)).join(" ");
+      q("wave").setAttribute("d", path(response));
+      q("ref").setAttribute("d", q("compare")?.checked ? path((x) => id === 32 ? Math.exp(-x) : sample(id, x, m[6], 0, bitsDefault)) : "");
+      q("scene").innerHTML = visual(id, m, k, +part.value, end * probe, response(end * probe));
+      q("point").setAttribute("cx", 40 + 546 * probe);
+      q("point").setAttribute("cy", y(response(end * probe)));
+      q("reading").textContent = m[1] + "  " + (end * probe).toFixed(2) + "   /   " + m[2] + "  " + response(end * probe).toFixed(3);
+      q("label").textContent = (id <= 1 ? "Resistance (k\u03A9)" : m[3]) + " \xB7 " + k;
+      if (q("open")) q("open").href = "#lab/" + id + "?" + new URLSearchParams({ value: k, part: +part.value, bits: pattern });
+      q("hi").textContent = m[9];
+      q("lo").textContent = m[8];
+      q("end").textContent = end + " " + m[1];
+    }
+    function select() {
+      stop();
+      cursor = 50;
+      id = +pick.value;
+      const entry = catalog[id], m = entry.model;
+      knob.min = m[4];
+      knob.max = m[5];
+      knob.step = /cycles|harmonics|bits|Elements/.test(m[3]) ? 1 : m[5] - m[4] >= 20 ? 1 : 0.01;
+      knob.value = m[6];
+      bits.value = pattern = bitsDefault;
+      q("error").textContent = "";
+      const parts = choices(id);
+      part.innerHTML = options(parts.map((v, i) => [i, v]));
+      q("part-wrap").hidden = !parts.length;
+      q("bits-wrap").hidden = id < 14 || id > 16;
+      q("name").textContent = m[0];
+      q("hint").textContent = entry.hint;
+      if (q("open")) q("open").href = "#lab/" + id;
+      if (q("probe")) q("probe").value = 50;
+      if (q("compare")) {
+        q("compare").checked = true;
+        q("compare").parentNode.lastChild.textContent = id === 32 ? " Exact solution" : " Default settings (dashed)";
+      }
+      draw();
+    }
+    function group(id2) {
+      const list = catalog.filter((e) => e.subject === +subject.value);
+      pick.innerHTML = options(list.map((e) => [e.id, e.model[0]]));
+      pick.value = list.some((e) => e.id === id2) ? id2 : list[0].id;
+      select();
+    }
+    const plot = root.querySelector("figure svg");
+    function measure(event) {
+      const bounds = plot.getBoundingClientRect();
+      cursor = Math.round(100 * Math.max(0, Math.min(1, ((event.clientX - bounds.left) / bounds.width * 600 - 40) / 546)));
+      if (q("probe")) q("probe").value = cursor;
+      draw();
+    }
+    plot.onpointerdown = (event) => {
+      stop();
+      plot.setPointerCapture(event.pointerId);
+      measure(event);
+    };
+    plot.onpointermove = (event) => {
+      if (plot.hasPointerCapture(event.pointerId)) measure(event);
+    };
+    subject.value = catalog[id].subject;
+    group(id);
+    subject.onchange = () => group();
+    pick.onchange = select;
+    knob.oninput = draw;
+    part.onchange = draw;
+    bits.oninput = () => {
+      if (!/^[01]{1,16}$/.test(bits.value)) {
+        q("error").textContent = "Enter 1\u201316 zeros and ones to redraw.";
+        return;
+      }
+      pattern = bits.value;
+      q("error").textContent = "";
+      draw();
+    };
+    if (q("probe")) {
+      q("probe").oninput = draw;
+      q("compare").onchange = draw;
+      q("reset").onclick = select;
+      const params = new URLSearchParams(location.hash.split("?")[1]);
+      if (params.has("value") && Number.isFinite(+params.get("value"))) knob.value = params.get("value");
+      if ([...part.options].some((o) => o.value === params.get("part"))) part.value = params.get("part");
+      if (/^[01]{1,16}$/.test(params.get("bits") || "")) bits.value = pattern = params.get("bits");
+      draw();
+      q("sweep").onclick = () => {
+        if (sweep) {
+          stop();
+          return;
+        }
+        const start = performance.now();
+        q("sweep").textContent = "Pause sweep";
+        let last = -1;
+        function frame(t) {
+          if (!root.isConnected) return;
+          const pos = Math.min(100, Math.floor((t - start) / 65));
+          if (pos !== last) {
+            q("probe").value = pos;
+            draw();
+            last = pos;
+          }
+          if (pos < 100) sweep = requestAnimationFrame(frame);
+          else stop();
+        }
+        sweep = requestAnimationFrame(frame);
+      };
+    }
+  }
+
+  // <stdin>
+  document.body.innerHTML = bench(true);
+  mountBench(Number(location.hash.slice(1)) || 0);
+})();
+</script></body></html>

@@ -23,7 +23,7 @@ export const validDate=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&ke
 export function validate(s) {
  const bad=()=>{throw Error('Choose a valid Signal Quest JSON backup.')},ids=new Set();
  if(s?.version!==1||!Array.isArray(s.habits)||s.habits.length>1500)bad();
- return {version:1,habits:s.habits.map(h=>{
+ return {...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
   if(!h||typeof h.id!=='string'||!/^[\w-]{1,90}$/.test(h.id)||ids.has(h.id)||typeof h.name!=='string'||!h.name.trim()||h.name.length>80||!categories.includes(h.category)||!periods.includes(h.freq)||!validDate(h.start)||!(h.archived===''||validDate(h.archived)&&h.archived>=h.start)||!h.checks||typeof h.checks!=='object'||Array.isArray(h.checks))bad();
   if(h.target!=null&&(!Number.isInteger(h.target)||h.target<1||h.target>31||h.freq!=='daily'))bad();
   ids.add(h.id);for(const [p,v] of Object.entries(h.checks))if(!validDate(v)||v<h.start||v>key()||(h.archived&&v>=h.archived)||p!==start(h.freq,v))bad();
