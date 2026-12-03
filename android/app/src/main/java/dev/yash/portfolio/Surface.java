@@ -7,7 +7,7 @@ import android.view.View;
 
 /** Small native drawings stay sharp across display densities and font scales. */
 final class Surface {
- static final int BACK=0xff10141c, CARD=0xff1b2230, EDGE=0xff344154, MINT=0xff8de8d6, LIGHT=0xffedf4fa, MUTED=0xffa6b8c9;
+ static final int BACK=0xff151624, CARD=0xff232538, EDGE=0xff414359, MINT=0xff94eaff, LIGHT=0xffedf4fa, MUTED=0xffa6b8c9;
  static GradientDrawable panel(int fill,int edge,int radius,float density){
   GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(radius*density);
   if(edge!=0)d.setStroke(Math.max(1,Math.round(density)),edge);return d;

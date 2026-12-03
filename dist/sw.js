@@ -1,5 +1,5 @@
-const CACHE='yash-review-v9-studies';
-const ASSETS=["./study.css","./study-models.js","./study-visual.js","./ece-models.js","./studio.css","./studio-sync.js","./quest-assets/home-templates.json","./drive.js","./simulations.js",
+const CACHE='yash-review-v10-color-studies';
+const ASSETS=["./study.css","./study-models.js","./study-visual.js","./study-settings.js","./study-network.js","./ece-models.js","./studio.css","./studio-sync.js","./quest-assets/home-templates.json","./drive.js","./simulations.js",
  "./samples/quest-variations/index.html", "./samples/quest-variations/study.css", "./samples/quest-variations/study.js",
  "./",
  "./app.js",

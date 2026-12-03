@@ -11,11 +11,11 @@ export function visual(id,model,k,component,x,value){
  }else if(id===26){
   const pos=198+value*60;scene=`<path ${wire} d="M57 12v48m0 -22h15 `+Array.from({length:14},(_,i)=>`L${72+(pos-83)*(i+1)/14} ${i%2?46:30}`).join(' ')+` L${pos} 38"/><circle cx="${pos}" cy="38" r="12" fill="#78e4d3"/>`;caption='Oscillator displacement';
  }else if(id===29){
-  const phi=2*Math.PI*k*x/1000;scene=[0,1,2].map(i=>{const a=phi-2*Math.PI*i/3,cx=82+i*104;return `<circle cx="${cx}" cy="37" r="25" ${wire} opacity=".4"/><path d="M${cx} 37l${24*Math.cos(a)} ${-24*Math.sin(a)}" stroke="${i===component?'#73efe1':'#698a97'}" stroke-width="3"/>`}).join('');caption='Phase A / B / C';
+  const phi=2*Math.PI*k*x/1000;scene=[0,1,2].map(i=>{const a=phi-2*Math.PI*i/3,cx=82+i*104;return `<circle cx="${cx}" cy="37" r="25" ${wire} opacity=".4"/><path d="M${cx} 37l${24*Math.cos(a)} ${-24*Math.sin(a)}" stroke="${['#94eaff','#bd9aff','#ffbd84'][(i-component+3)%3]}" stroke-width="${i===component?3.5:2}"/>`}).join('');caption='Phase A / B / C';
  }else if(id===22){
   const n=Math.round(k);scene=Array.from({length:n},(_,i)=>`<path d="M${66+i*240/(n-1)} 48v-19" ${wire}/><circle cx="${66+i*240/(n-1)}" cy="48" r="3" fill="#73efe1"/>`).join('');caption='Uniform linear array · half-wavelength spacing';
  }else {
-  scene=Array.from({length:28},(_,i)=>`<rect x="${35+i*11}" y="23" width="8" height="27" rx="2" fill="${i+.5<=level*28?'#73dcd3':'#263e48'}"/>`).join('');caption='Output level · '+model[2];
+  scene=Array.from({length:28},(_,i)=>`<rect x="${35+i*11}" y="23" width="8" height="27" rx="2" fill="${i+.5<=level*28?['#90e6fc','#b9a4f5','#ffc391'][Math.floor(i/10)]:'#363a50'}"/>`).join('');caption='Output level · '+model[2];
  }
  return `<svg viewBox="0 0 390 74" aria-hidden="true">${scene}</svg><small>${caption}</small>`;
 }
