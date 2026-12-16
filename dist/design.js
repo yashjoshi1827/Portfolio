@@ -1,5 +1,8 @@
+import {collections} from './tool-routes.js';
 // Inline geometry keeps controls sharp in the web and embedded Android views.
 const paths = {
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+ moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  today:'M3 12h4l3-9 4 18 3-9h4',
  grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
  insights:'M4 4v16h16M8 15v-4m5 4V5m5 10V9',
@@ -18,8 +21,8 @@ export function icon(name,size=18){
  return `<svg aria-hidden="true" class="glyph" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 export function shortcuts(portfolio=false){
- return '<div class="quick">'+[['projects','Projects'],['notes','Notes'],['material','Study Material'],['software','Software'],['articles','Articles']].map(([key,name])=>
-   `<a href="#${portfolio&&key==='articles'?'notes':'tools/'+key}">${icon(key,21)}${name}${icon('arrow',15)}</a>`).join('')+'</div>';
+ return '<div class="quick">'+collections.map(([key,name])=>
+   `<a href="#${portfolio&&key==='articles'?'notes':'workspace/'+key}">${icon(key,21)}${name}${icon('arrow',15)}</a>`).join('')+'</div>';
 }
 export function meter(pct){
  const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'#57e7ff':'#354b69'}" stroke-width="1.35"/>`).join('');

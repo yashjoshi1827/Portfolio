@@ -1,5 +1,6 @@
-import {icon,meter,shortcuts} from './design.js';
-import {toolsMenu} from './tool-routes.js';
+import {attachScanner} from './scan.js';
+import {icon,meter} from './design.js';
+import {toolsMenu,sectionPath} from './tool-routes.js';
 import {categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
 import {groups,locationFor} from './filing.js';
 import {syncStatus} from './studio-sync.js';
@@ -13,7 +14,7 @@ const field=(name,label,required=true)=>'<label>'+label+'<input name="'+name+'" 
 const short=d=>fmt(d,{day:'numeric',month:'short'});
 const stamp=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
 const path=(s,id)=>locationFor(s,id).slice(1).join(' / ');
-const href=(page,id='')=>'#tools/'+page+(id?'?group='+encodeURIComponent(id):'');
+const href=(page,id='')=>'#'+sectionPath(page)+(id?'?group='+encodeURIComponent(id):'');
 const isLive=(h,today)=>!h.stopped&&!h.archived&&active(h,today);
 const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
 const streakBadge=h=>h.streak?'<span class="run">'+icon('flame',15)+runLength(h)+' '+(h.freq==='weekly'?'wk':'day')+' streak</span>':'';
@@ -21,8 +22,8 @@ const newButton='<button class="primary" data-new>'+icon('plus')+'Add habit</but
 function track(n,total){
  return '<div class="track"><i style="width:'+rate(n,total)+'%"></i></div>';
 }
-function title(text,action=''){
- return '<div class="page-heading d-head"><div><div class="eyebrow">Daily tools</div><h1>'+text+'</h1></div>'+action+'</div>';
+function title(text,action='',group='Productivity'){
+ return '<div class="page-heading d-head"><div><div class="eyebrow">'+group+'</div><h1>'+text+'</h1></div>'+action+'</div>';
 }
 function summary(s,today){
  const live=s.habits.filter(h=>isLive(h,today));
@@ -55,7 +56,7 @@ function summary(s,today){
  const name=esc(h.name),link=page?'<a href="'+href(page,h.link)+'">'+name+' '+icon('arrow',14)+'</a>':name;
  return '<div class="habit">'+cell(h,today,today)+'<div><strong>'+link+'</strong><small>'+esc([h.category,path(s,h.link)].filter(Boolean).join(' · '))+'</small></div>'+streakBadge(h)+'<button data-edit="'+esc(h.id)+'" aria-label="Edit '+name+'">•••</button></div>';
  }).join('')||'<p>No '+freq+' habits yet.</p>')+'</section>';
- }).join('')+'</div><h2 class="quick-title">Quick access</h2>'+shortcuts();
+ }).join('')+'</div>';
 }
 function cell(h,day,today){
  const d=usable(h,day,today);
@@ -188,7 +189,7 @@ function library(ctx,s,page,id){
  (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+
  (kind==='Projects'&&current&&!current.parent&&ctx.projects.some(p=>p.id===id)?'<a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
  const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+top.map(anchor).join('')+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button></aside>';
- return title(kind,kind==='Articles'?'<a href="#notes">Published articles '+icon('arrow',15)+'</a>':'')+
+ return title(kind,kind==='Articles'?'<a href="#workspace/articles">Reading shelf '+icon('arrow',15)+'</a>':'','Workspace')+
  '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
  (folder&&childLabel[kind]?'<div class="subgroups">'+children.map(anchor).join('')+'<button data-child-new>＋ New '+childLabel[kind].toLowerCase()+'</button></div>':'')+
  (kind==='Notes'?'<p>Save dated entries or add older material without a date. Complete the unit to combine the originals into one PDF.</p>':'')+
@@ -196,7 +197,7 @@ function library(ctx,s,page,id){
  linked.map(h=>'<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join('')+
  (ready&&!entries.length?'<p>No files here yet.</p>':'')+
  entries.map(f=>'<div class="entry"><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.final?'Compiled PDF':f.noteDate?stamp(f.noteDate):f.undated?'Undated':new Date(f.created).toLocaleDateString('en-GB'))+'</small></div><div>'+(f.type==='application/pdf'||f.type.startsWith('video/')||f.type.startsWith('image/')||f.type==='text/plain'||f.url?'<button data-open="'+esc(f.id)+'">Open</button>':'')+'<button data-action="download-file" data-id="'+esc(f.id)+'">Save ↓</button>'+(kind==='Articles'&&f.type==='application/pdf'?'<button data-action="studio-share" data-id="'+esc(f.id)+'">'+(f.shared?'Make private':'Publish')+'</button>':'')+'<button data-action="delete-file" data-id="'+esc(f.id)+'">Delete</button></div></div>').join('')+
- (kind==='Notes'?'<a class="text-link" href="#workspace/notes">Open writing notebook '+icon('arrow',15)+'</a>':'')+'</section></div>';
+ (kind==='Notes'?'<a class="text-link" href="#workspace/writing">Open writing notebook '+icon('arrow',15)+'</a>':'')+'</section></div>';
 }
 function upload(ctx,kind,id){
  const notes=kind==='Notes',zip=kind==='Software',material=kind==='Study Material',articles=kind==='Articles';
@@ -226,6 +227,7 @@ function upload(ctx,kind,id){
   }
   await ctx.write(rows);
  });
+ if(notes)attachScanner(form);
  if(notes)form.elements.undated.onchange=()=>{form.elements.noteDate.disabled=form.elements.undated.checked};
 }
 async function finish(ctx,s,id,button){
@@ -243,9 +245,9 @@ export async function mountDaily(ctx,page){
  const s=await transact(),today=key(),id=new URLSearchParams(location.hash.split('?')[1]).get('group')||'';
  const root=ctx.host;if(!root.isConnected)return;
  const kind=section[page];
- root.innerHTML='<nav class="daily-nav" aria-label="Daily tools">'+toolsMenu.map(([k,v])=>
+ root.innerHTML=(kind?'':'<nav class="daily-nav" aria-label="Productivity">'+toolsMenu.map(([k,v])=>
   `<a ${k===page?'class="selected" aria-current="page"':''} href="${href(k)}">${icon(k,16)}${v}</a>`
- ).join('')+'</nav><div class="sync-line"><span>'+icon('cloud',16)+'<span data-sync-status>'+esc(syncStatus()||'Checking Drive…')+'</span></span><a href="#workspace/settings">Drive settings '+icon('arrow',13)+'</a></div>'+
+ ).join('')+'</nav>')+'<div class="sync-line"><span>'+icon('cloud',16)+'<span data-sync-status>'+esc(syncStatus()||'Checking Drive…')+'</span></span><a href="#workspace/settings">Drive settings '+icon('arrow',13)+'</a></div>'+
  (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):summary(s,today));
  const selected=root.querySelector('.daily-nav .selected');
  if(selected){

@@ -18,7 +18,50 @@ import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 
 public final class Studio extends Activity {
- static final int INK=Surface.BACK, PANEL=Surface.CARD, CYAN=Surface.MINT, TEXT=Surface.LIGHT;
+ int INK,PANEL,CYAN,TEXT;
+ boolean light;
+ EditText phoneKey;
+ int tone(int night,int day){return light?day:night;}
+ void palette(){
+  Surface.theme(light);
+  INK=Surface.BACK;PANEL=Surface.CARD;CYAN=Surface.MINT;TEXT=Surface.LIGHT;
+  getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
+  int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+  View decor=getWindow().getDecorView();
+  decor.setSystemUiVisibility(light?decor.getSystemUiVisibility()|flags:decor.getSystemUiVisibility()&~flags);
+ }
+ void pageTheme(){
+  if(web!=null)web.evaluateJavascript("window.studioTheme && window.studioTheme('"+(light?"light":"dark")+"')",null);
+ }
+ void toggleTheme(){
+  light=!light;prefs.edit().putBoolean("light",light).apply();palette();
+  if(web!=null){
+   root.setBackgroundColor(INK);root.removeViewAt(0);root.removeView(nav);
+   header();navigation();pageTheme();return;
+  }
+  int offset=scroll.getScrollY();
+  String value=phoneKey==null?"":phoneKey.getText().toString();
+  render();if(phoneKey!=null)phoneKey.setText(value);
+  ScrollView current=scroll;current.post(()->current.scrollTo(0,offset));
+ }
+ void iconButton(LinearLayout parent,String kind,String description,View.OnClickListener tap){
+  FrameLayout hit=new FrameLayout(this);hit.setFocusable(true);hit.setContentDescription(description);
+  hit.addView(new Surface.Icon(this,kind,TEXT),new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));
+  hit.setOnClickListener(tap);Surface.press(hit);parent.addView(hit,new LinearLayout.LayoutParams(dp(46),dp(48)));
+ }
+ void sectionMenu(View anchor){
+  PopupMenu menu=new PopupMenu(new android.view.ContextThemeWrapper(this,light?android.R.style.Theme_Material_Light:android.R.style.Theme_Material),anchor);
+  String[][] entries={
+   {"Habits","Home"},{"Habit grid","tools/grid"},{"Progress","tools/insights"},
+   {"Workspace","workspace"},{"Projects","workspace/projects"},{"Notes","workspace/notes"},{"Study Material","workspace/material"},{"Software","workspace/software"},{"Articles","workspace/articles"},
+   {"Project journal","workspace/journal"},{"Writing notebook","workspace/writing"},{"Files & gallery","workspace/files"},{"Goals & reminders","workspace/goals"},{"Announcements","workspace/announcements"},{"Setup & export","workspace/settings"},
+   {"Overview","home"},{"Portfolio projects","Projects"},{"Published articles","notes"},{"Updates","updates"},{"PDF gallery","gallery"},{"Reading library","Library"},{"Devices & sync","Connect"}
+  };
+  for(String[] row:entries)menu.getMenu().add(row[0]).setOnMenuItemClickListener(item->{
+   if(Character.isUpperCase(row[1].charAt(0)))go(row[1]);else openAdvanced(row[1]);return true;
+  });
+  menu.show();
+ }
  LinearLayout body,nav; ScrollView scroll; SharedPreferences prefs;
  WebFiles files;
  JSONObject catalog,feed=new JSONObject(),state;  String screen="Home",project="",revision="",status="",store="notes",uploadProject=""; boolean pending=false,shown=false;volatile boolean keepLayout=false;
@@ -30,7 +73,9 @@ public final class Studio extends Activity {
  static JSONObject obj(String s){try{return new JSONObject(s);}catch(Exception e){return new JSONObject();}}
  static JSONArray arr(JSONObject o,String k){JSONArray a=o==null?null:o.optJSONArray(k);return a==null?new JSONArray():a;}
  static String join(JSONArray a){StringBuilder s=new StringBuilder();for(int i=0;i<a.length();i++){if(i>0)s.append("  ·  ");s.append(a.optString(i));}return s.toString();}
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("studio",MODE_PRIVATE);getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
+ public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("studio",MODE_PRIVATE);
+ light=prefs.getBoolean("light",(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_NO);
+ palette();
  try{files=new WebFiles(this,origin());catalog=obj(new String(bytes(getAssets().open("portfolio.json")),"UTF-8"));feed=obj(prefs.getString("feed","{}"));if(prefs.contains("catalog"))catalog=obj(prefs.getString("catalog","{}"));}catch(Exception e){throw new IllegalStateException(e);}
  if(b!=null){screen=b.getString("screen","Home");project=b.getString("project","");store=b.getString("store","notes");advancedRoute=b.getString("route","home");advancedParent=b.getString("parent","Home");}
  render();if(b==null)receiveScreen(getIntent());}
@@ -39,7 +84,7 @@ public final class Studio extends Activity {
   String value=uri.getQueryParameter("view");if(value==null)return;
   if(value.matches("project/[a-z0-9-]+")){project=value.substring(8);if(selected().has("name"))go("Detail");return;}
   if(value.equals("home")){go("Home");return;}if(value.equals("projects")){go("Projects");return;}if(value.equals("gallery")){go("Library");return;}
-  if(value.matches("(notes|updates|workspace(/(journal|notes|files|goals|announcements|settings))?|tools/(today|grid|insights|notebook|settings|notes|projects|articles|material|software))")){
+  if(value.matches("(notes|updates|workspace(/(journal|writing|projects|notes|material|software|articles|files|goals|announcements|settings))?|tools/(today|grid|insights|notebook|settings|notes|projects|articles|material|software))")){
    advancedParent=value.startsWith("workspace")||value.startsWith("tools")?"Workspace":"Library";advancedRoute=value;go("Advanced");
   }
  }
@@ -69,31 +114,39 @@ public final class Studio extends Activity {
  LinearLayout root,content;
  TextView connectionStatus;
  final String[] tabs={"Habits","Projects","Notes","Library","More"};
- String section(){if(screen.equals("Home"))return "Habits";if(screen.equals("Detail"))return "Projects";if(screen.equals("Advanced"))return advancedParent;return screen;}
+ String section(){if(screen.equals("Home"))return "Home";if(screen.equals("Detail"))return "Projects";if(screen.equals("Advanced"))return advancedParent;return screen;}
  android.graphics.drawable.Drawable panel(int fill,int stroke,int radius){return Surface.panel(fill,stroke,radius,getResources().getDisplayMetrics().density);}
  TextView type(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextColor(color);t.setTextSize(size);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",0));t.setIncludeFontPadding(false);return t;}
  TextView text(String value,int size,int color){TextView t=type(value,size,color,false);t.setLineSpacing(dp(2),1);t.setPadding(0,dp(5),0,dp(5));body.addView(t);return t;}
  void title(String value){TextView h=text(value,29,TEXT);h.setTypeface(Typeface.create("sans-serif-medium",0));h.setPadding(0,dp(6),0,dp(12));}
  void label(String value){TextView t=text(value,12,CYAN);t.setLetterSpacing(.08f);t.setTypeface(Typeface.MONOSPACE);t.setPadding(0,dp(14),0,dp(5));}
  LinearLayout card(LinearLayout parent){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(13),dp(16),dp(14));box.setBackground(panel(Surface.CARD,Surface.EDGE,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(box,lp);return box;}
- Button button(LinearLayout parent,String s,Runnable action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(TEXT);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(9),dp(15),dp(9));b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));Surface.press(b);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4458e3ff),panel(0xff112138,Surface.EDGE,9),null));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getOrientation()==1?-1:-2,-2);lp.topMargin=dp(4);lp.bottomMargin=dp(4);parent.addView(b,lp);return b;}
+ Button button(LinearLayout parent,String s,Runnable action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(TEXT);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(9),dp(15),dp(9));b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));Surface.press(b);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4458e3ff),panel(tone(0xff112138,0xffffffff),Surface.EDGE,9),null));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getOrientation()==1?-1:-2,-2);lp.topMargin=dp(4);lp.bottomMargin=dp(4);parent.addView(b,lp);return b;}
  void btn(String s,Runnable r){button(body,s,r);}
  void link(String route){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(origin()+"/#"+route)));}
  void render(){
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(INK);setContentView(root);
-  LinearLayout bar=new LinearLayout(this);bar.setPadding(dp(16),dp(6),dp(16),dp(6));bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);
-  TextView mark=type("YJ",17,CYAN,true);mark.setGravity(Gravity.CENTER);mark.setBackground(panel(0xff102e45,CYAN,8));bar.addView(mark,new LinearLayout.LayoutParams(dp(40),dp(40)));
-  TextView brand=type("Yash Joshi",18,TEXT,true);brand.setPadding(dp(10),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-  connectionStatus=type(paired()?"Admin":"Connect",13,CYAN,true);connectionStatus.setGravity(Gravity.CENTER);connectionStatus.setPadding(dp(12),0,dp(12),0);connectionStatus.setBackground(panel(0xff102e45,0xff2a5677,18));Surface.press(connectionStatus);connectionStatus.setOnClickListener(v->go("Connect"));connectionStatus.setContentDescription("Devices and sync");bar.addView(connectionStatus,new LinearLayout.LayoutParams(-2,dp(44)));
+  phoneKey=null;header();
   content=new LinearLayout(this);content.setOrientation(1);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);body=new LinearLayout(this);body.setOrientation(1);
   if(screen.equals("Advanced")){content.addView(body,new LinearLayout.LayoutParams(-1,-1));}else{body.setPadding(dp(17),dp(12),dp(17),dp(22));scroll.addView(body);content.addView(scroll);Surface.revealOnScroll(scroll,body,dp(15));}
   switch(screen){case "Notes":notes();break;case "Projects":projects();break;case "Detail":detail();break;case "Library":shelf(null);break;case "Connect":connect();break;case "Advanced":advanced();break;case "More":case "Workspace":workspace();break;default:home();}
-  nav=new LinearLayout(this);nav.setPadding(dp(2),dp(5),dp(2),dp(4));nav.setBackgroundColor(0xff0b1526);root.addView(nav);
-  for(String s:tabs){boolean active=s.equals(section());int color=active?CYAN:Surface.MUTED;LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);tab.setGravity(Gravity.CENTER);if(active)tab.setBackground(panel(0xff102e45,0,13));Surface.press(tab);tab.setOnClickListener(v->go(s.equals("Habits")?"Home":s));tab.setSelected(active);tab.setFocusable(true);tab.setContentDescription(s);tab.addView(new Surface.Icon(this,s,color),new LinearLayout.LayoutParams(dp(24),dp(24)));TextView name=type(s,11,color,active);name.setGravity(Gravity.CENTER);tab.addView(name);nav.addView(tab,new LinearLayout.LayoutParams(0,dp(53),1));}
+  navigation();
+ }
+ void header(){
+  LinearLayout bar=new LinearLayout(this);bar.setPadding(dp(14),dp(5),dp(6),dp(5));bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar,0);
+  TextView mark=type("YJ",17,CYAN,true);mark.setGravity(Gravity.CENTER);mark.setBackground(panel(tone(0xff102e45,0xffdef3fb),CYAN,8));bar.addView(mark,new LinearLayout.LayoutParams(dp(40),dp(40)));
+  TextView brand=type("Yash Joshi",18,TEXT,true);brand.setSingleLine();brand.setEllipsize(android.text.TextUtils.TruncateAt.END);brand.setPadding(dp(10),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+  connectionStatus=type(paired()?"Admin":"Connect",13,CYAN,true);connectionStatus.setGravity(Gravity.CENTER);connectionStatus.setPadding(dp(9),0,dp(9),0);connectionStatus.setBackground(panel(tone(0xff102e45,0xffdef3fb),tone(0xff2a5677,0xff96c8dc),18));Surface.press(connectionStatus);connectionStatus.setOnClickListener(v->go("Connect"));connectionStatus.setContentDescription("Devices and sync");bar.addView(connectionStatus,new LinearLayout.LayoutParams(-2,dp(44)));
+  iconButton(bar,light?"Moon":"Sun",light?"Switch to dark mode":"Switch to light mode",v->toggleTheme());
+  iconButton(bar,"Menu","All sections",this::sectionMenu);
+ }
+ void navigation(){
+  nav=new LinearLayout(this);nav.setPadding(dp(2),dp(5),dp(2),dp(4));nav.setBackgroundColor(tone(0xff0b1526,0xffffffff));root.addView(nav);
+  for(String s:tabs){boolean active=s.equals(section())||s.equals("Habits")&&section().equals("Home");int color=active?CYAN:Surface.MUTED;LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);tab.setGravity(Gravity.CENTER);if(active)tab.setBackground(panel(tone(0xff102e45,0xffdef3fb),0,13));Surface.press(tab);tab.setOnClickListener(v->go(s.equals("Habits")?"Home":s));tab.setSelected(active);tab.setFocusable(true);tab.setContentDescription(s);tab.addView(new Surface.Icon(this,s,color),new LinearLayout.LayoutParams(dp(24),dp(24)));TextView name=type(s,11,color,active);name.setGravity(Gravity.CENTER);tab.addView(name);nav.addView(tab,new LinearLayout.LayoutParams(0,dp(53),1));}
  }
  void home(){
-  label("DAILY TOOLS");title("Habits");
+  label("PRODUCTIVITY");title("Habits");
   LocalDate date=LocalDate.now();
 
   if(!paired()){
@@ -105,7 +158,7 @@ public final class Studio extends Activity {
   JSONArray habits=arr(state.optJSONObject("tracker"),"habits");
   LinearLayout page=body;
   LinearLayout overview=card(page);
-  overview.setBackground(panel(0xff0e2039,0xff2a4565,14));
+  overview.setBackground(panel(tone(0xff0e2039,0xffffffff),tone(0xff2a4565,0xffc6d9ee),14));
   Surface.Summary chart=new Surface.Summary(this,habits,date);
   overview.addView(chart,new LinearLayout.LayoutParams(-1,dp(126)));
   for(String frequency:new String[]{"daily","weekly"}){
@@ -135,15 +188,19 @@ public final class Studio extends Activity {
     Button item=button(body,(complete?"✓   ":"○   ")+name,()->checkHabit(identity,period,today));
     item.setTextColor(complete?CYAN:TEXT);
     item.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4458e3ff),
-        panel(complete?0xff102e45:0xff101f34,complete?0xff2a5677:Surface.EDGE,9),null));
+        panel(complete?tone(0xff102e45,0xffdef3fb):tone(0xff101f34,0xfff3f7fd),complete?tone(0xff2a5677,0xff96c8dc):Surface.EDGE,9),null));
     item.setContentDescription(name+(complete?", complete":", pending"));
    }
    body=page;
   }
   Button add=button(body,"＋ Add or edit habits",()->openAdvanced("tools/today"));
   add.setTextColor(INK);add.setBackground(panel(CYAN,0,9));add.setGravity(Gravity.CENTER);
-  btn("Habit grid",()->openAdvanced("tools/grid"));btn("Progress and history",()->openAdvanced("tools/insights"));
-  label("QUICK ACCESS");btn("Study Material",()->openAdvanced("tools/material"));btn("Software",()->openAdvanced("tools/software"));btn("Articles",()->openAdvanced("tools/articles"));
+  btn("Habit grid",()->openAdvanced("tools/grid"));btn("Progress",()->openAdvanced("tools/insights"));
+  label("WORKSPACE");collections();
+ }
+ void collections(){
+  btn("Projects",()->openAdvanced("workspace/projects"));btn("Notes",()->openAdvanced("workspace/notes"));
+  btn("Study Material",()->openAdvanced("workspace/material"));btn("Software",()->openAdvanced("workspace/software"));btn("Articles",()->openAdvanced("workspace/articles"));
  }
  void checkHabit(String identity,String period,String today){
   async(()->{
@@ -158,17 +215,17 @@ public final class Studio extends Activity {
   });
  }
  void notes(){
-  title("Notes");btn("Subjects and units",()->openAdvanced("tools/notes"));
-  btn("Writing notebook",()->openAdvanced("workspace/notes"));btn("Articles",()->openAdvanced("tools/articles"));
+  title("Notes");btn("Subjects and units",()->openAdvanced("workspace/notes"));
+  btn("Writing notebook",()->openAdvanced("workspace/writing"));btn("Articles",()->openAdvanced("workspace/articles"));
  }
  JSONObject selected(){JSONArray a=arr(catalog,"projects");for(int i=0;i<a.length();i++)if(a.optJSONObject(i).optString("id").equals(project))return a.optJSONObject(i);return new JSONObject();}
- void projects(){title("Projects");if(paired())btn("Project files and new projects",()->openAdvanced("tools/projects"));JSONArray a=arr(catalog,"projects");LinearLayout page=body;for(int i=0;i<a.length();i++){JSONObject p=a.optJSONObject(i);body=card(page);label(p.optString("category"));btn(p.optString("name"),()->{project=p.optString("id");go("Detail");});text(p.optString("summary"),15,Surface.MUTED);body=page;}}
- void detail(){if(paired())btn("Add report, video or notes",()->openAdvanced("tools/projects?group="+project));JSONObject p=selected();title(p.optString("name"));text(p.optString("summary"),17,TEXT);label("SYSTEM ARCHITECTURE");text(join(catalog.optJSONObject("paths").optJSONArray(project)),16,CYAN);label("IMPLEMENTATION");JSONArray a=arr(p,"details");for(int i=0;i<a.length();i++)text(a.optString(i),16,TEXT);text(p.optString("stack"),15,CYAN);JSONArray published=arr(feed,"logs");for(int i=0;i<published.length();i++){JSONObject entry=published.optJSONObject(i).optJSONObject("published");if(entry!=null&&project.equals(entry.optString("project"))){label(entry.optString("at").split("T")[0]);text(entry.optString("title"),18,TEXT);text(entry.optString("results",entry.optString("work")),15,Surface.MUTED);}}shelf(project);}
+ void projects(){title("Projects");if(paired())btn("Project files and new projects",()->openAdvanced("workspace/projects"));JSONArray a=arr(catalog,"projects");LinearLayout page=body;for(int i=0;i<a.length();i++){JSONObject p=a.optJSONObject(i);body=card(page);label(p.optString("category"));btn(p.optString("name"),()->{project=p.optString("id");go("Detail");});text(p.optString("summary"),15,Surface.MUTED);body=page;}}
+ void detail(){if(paired())btn("Add report, video or notes",()->openAdvanced("workspace/projects?group="+project));JSONObject p=selected();title(p.optString("name"));text(p.optString("summary"),17,TEXT);label("SYSTEM ARCHITECTURE");text(join(catalog.optJSONObject("paths").optJSONArray(project)),16,CYAN);label("IMPLEMENTATION");JSONArray a=arr(p,"details");for(int i=0;i<a.length();i++)text(a.optString(i),16,TEXT);text(p.optString("stack"),15,CYAN);JSONArray published=arr(feed,"logs");for(int i=0;i<published.length();i++){JSONObject entry=published.optJSONObject(i).optJSONObject("published");if(entry!=null&&project.equals(entry.optString("project"))){label(entry.optString("at").split("T")[0]);text(entry.optString("title"),18,TEXT);text(entry.optString("results",entry.optString("work")),15,Surface.MUTED);}}shelf(project);}
  String id(){return UUID.randomUUID().toString();} String now(){return Instant.now().toString();}
  JSONArray records(JSONObject s,String kind)throws Exception{return s.getJSONObject("records").getJSONArray(kind);}
  void shelf(String filter){title(filter==null?"Reading library":"Project documents");if(filter==null){btn("Articles & writing",()->openAdvanced("notes"));btn("Live PDF gallery",()->openAdvanced("gallery"));}boolean admin=paired()&&state!=null;JSONArray files=admin?arr(state.optJSONObject("records"),"files"):arr(feed,"pdfs");int count=0;
  for(int i=0;i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f.optBoolean("_deleted")||(admin&&!f.optBoolean("gallery"))||(filter!=null&&!filter.equals(f.optString("project"))))continue;count++;text(f.optString("name"),19,TEXT);label(f.optString("progress","Saved"));btn("Read PDF",()->openPdf(f.optString("id"),admin));if(admin){btn("Change progress",()->choose("Reading progress",new String[]{"Saved","Reading","Finished"},v->fileChange(f,"progress",v)));btn(f.optBoolean("shared")?"Make private":"Publish to viewers",()->new AlertDialog.Builder(this).setMessage("Change viewer access to this PDF?").setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->fileChange(f,"shared",!f.optBoolean("shared"))).show());}}
- if(count==0)text("No documents in this collection yet.",16,TEXT);if(admin)btn("Add files",()->openAdvanced(filter==null?"tools/articles":"tools/projects?group="+filter));if(filter==null){label("PUBLISHED ARTICLES");JSONArray notes=arr(feed,"notes");for(int i=0;i<notes.length();i++){JSONObject p=notes.optJSONObject(i).optJSONObject("published");if(p!=null){text(p.optString("title"),19,TEXT);text(p.optString("markdown"),15,TEXT);}}}}
+ if(count==0)text("No documents in this collection yet.",16,TEXT);if(admin)btn("Add files",()->openAdvanced(filter==null?"workspace/articles":"workspace/projects?group="+filter));if(filter==null){label("PUBLISHED ARTICLES");JSONArray notes=arr(feed,"notes");for(int i=0;i<notes.length();i++){JSONObject p=notes.optJSONObject(i).optJSONObject("published");if(p!=null){text(p.optString("title"),19,TEXT);text(p.optString("markdown"),15,TEXT);}}}}
  interface Choice{void selected(String value);}
  void choose(String title,String[] items,Choice cb){new AlertDialog.Builder(this).setTitle(title).setItems(items,(d,i)->cb.selected(items[i])).show();}
  void fileChange(JSONObject file,String key,Object value){async(()->{JSONObject next=new JSONObject(state.toString());JSONArray rows=records(next,"files");for(int i=0;i<rows.length();i++)if(rows.getJSONObject(i).optString("id").equals(file.optString("id")))rows.getJSONObject(i).put(key,value);push(next);});}
@@ -178,19 +235,17 @@ public final class Studio extends Activity {
  void openPdf(String key,boolean admin){if(pending)return;async(()->{HttpURLConnection c=connection(origin()+"/api/portfolio?action="+(admin?"attachment":"pdf")+"&id="+Uri.encode(key),"GET",admin);File f=File.createTempFile("reading",".pdf",getCacheDir());try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(f)){copy(in,out);}finally{c.disconnect();}runOnUiThread(()->reader(f));});}
  void reader(File f){try{ParcelFileDescriptor fd=ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer reader=new PdfRenderer(fd);Dialog d=new Dialog(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);ImageView image=new ImageView(this);box.addView(image,new LinearLayout.LayoutParams(-1,0,1));LinearLayout controls=new LinearLayout(this);box.addView(controls);final int[] page={0};Runnable display=()->{try(PdfRenderer.Page p=reader.openPage(page[0])){int width=Math.min(1600,getResources().getDisplayMetrics().widthPixels),height=Math.max(1,Math.min(2300,width*p.getHeight()/Math.max(1,p.getWidth())));Bitmap b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);b.eraseColor(-1);p.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);image.setImageBitmap(b);d.setTitle("Page "+(page[0]+1)+" / "+reader.getPageCount());}};button(controls,"Previous",()->{if(page[0]>0){page[0]--;display.run();}});button(controls,"Next",()->{if(page[0]+1<reader.getPageCount()){page[0]++;display.run();}});button(controls,"Close",()->d.dismiss());d.setContentView(box);d.setOnDismissListener(x->{reader.close();try{fd.close();}catch(Exception ignored){}f.delete();});d.show();d.getWindow().setLayout(-1,-1);display.run();}catch(Exception e){f.delete();notifyUser("Could not open PDF.");}}
  void connect(){title("Devices & sync");LinearLayout page=body;body=card(page);label("CONNECTED PORTFOLIO");text("yashjoshiportfolio-zeta.vercel.app",20,TEXT);text(paired()?"Owner workspace linked":"Viewer access",15,CYAN);text(status.isEmpty()?"Live data refreshes while the app is open.":status,14,Surface.MUTED);body=page;
-  label("OWNER ACCESS");btn("Get a phone key on the website",()->link("workspace/settings"));text("After signing in, choose Connect Android under Setup & export. Paste the 12-hour key below.",15,Surface.MUTED);EditText key=new EditText(this);key.setHint("Phone access key");key.setSingleLine(true);key.setInputType(129);body.addView(key);
+  label("OWNER ACCESS");btn("Get a phone key on the website",()->link("workspace/settings"));text("After signing in, choose Connect Android under Setup & export. Paste the 12-hour key below.",15,Surface.MUTED);EditText key=new EditText(this);phoneKey=key;key.setTextColor(TEXT);key.setHintTextColor(Surface.MUTED);key.setBackgroundTintList(android.content.res.ColorStateList.valueOf(CYAN));key.setHint("Phone access key");key.setSingleLine(true);key.setInputType(129);body.addView(key);
   btn("Link workspace",()->{String value=key.getText().toString().trim();if(value.isEmpty()){key.setError("Enter the phone key");return;}if(pending){notifyUser("Finishing sync. Try again in a moment.");return;}async(()->{HttpURLConnection c=connection(origin()+"/api/portfolio?action=state","GET",false);c.setRequestProperty("Authorization","Bearer "+value);try{if(c.getResponseCode()!=200)throw new IOException("Key expired or unrecognized. Generate a new phone key.");JSONObject received=new JSONObject(new String(bytes(c.getInputStream()),"UTF-8"));state=received.getJSONObject("state");revision=received.getString("revision");prefs.edit().putString("key",value).apply();status="Owner workspace linked";runOnUiThread(()->{if(screen.equals("Connect"))screen="Home";});}finally{c.disconnect();}});});
   if(paired())btn("Return to viewer mode",()->{if(pending)return;prefs.edit().remove("key").apply();android.webkit.CookieManager.getInstance().removeAllCookies(null);state=null;revision="";status="Viewer access";render();});}
  void workspace(){
-  title("More");
-  btn("Study Material",()->openAdvanced("tools/material"));btn("Software",()->openAdvanced("tools/software"));
-  btn("Progress and history",()->openAdvanced("tools/insights"));
-  btn("Workspace and backups",()->openAdvanced("workspace"));
+  title("Workspace");collections();
+  btn("Dashboard",()->openAdvanced("workspace"));
   btn("Public portfolio",()->openAdvanced("home"));btn("Device connection",()->go("Connect"));
  }
  String advancedParent="Home",advancedRoute="";WebView web;PermissionRequest mediaRequest;ValueCallback<Uri[]> fileCallback;
  void openAdvanced(String route){if(origin().isEmpty()){go("Connect");return;}advancedParent=section();advancedRoute=route;go("Advanced");}
- void advanced(){web=new WebView(this);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/3.1"+(android.animation.ValueAnimator.areAnimatorsEnabled()?"":" StudioReducedMotion"));web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
+ void advanced(){web=new WebView(this);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/3.2 StudioTheme/"+(light?"light":"dark")+(android.animation.ValueAnimator.areAnimatorsEnabled()?"":" StudioReducedMotion"));web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.setWebViewClient(new WebViewClient(){
   public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
    Uri uri=request.getUrl();
@@ -198,10 +253,11 @@ public final class Studio extends Activity {
    String path=uri.getPath();
    if(path==null||path.contains("..")||path.startsWith("/api/"))return null;
    if(path.equals("/"))path="/index.html";
+   if(path.startsWith("/vendor/scan/")&&path.endsWith(".traineddata.gz"))path=path.substring(0,path.length()-2)+"bin";
    String type=path.endsWith(".js")||path.endsWith(".mjs")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".html")?"text/html":path.endsWith(".wasm")?"application/wasm":path.endsWith(".json")?"application/json":path.endsWith(".woff2")?"font/woff2":"application/octet-stream";
    try{return new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,getAssets().open("desk"+path));}catch(IOException ignored){return null;}
   }
-  public void onPageFinished(WebView view,String url){if(view==web)files.attach(view);}
+  public void onPageFinished(WebView view,String url){if(view==web){files.attach(view);pageTheme();}}
   public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError err){if(req.isForMainFrame()&&view==web)notifyUser("Website unavailable. Check your network and try again.");}
   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){Uri u=req.getUrl();if(!req.isForMainFrame())return false;if("http".equals(u.getScheme())){startActivity(new Intent(Intent.ACTION_VIEW,u));return true;}if(!"https".equals(u.getScheme()))return true;
  if(u.getPath().equals("/mobile/open")&&origin().equals("https://"+u.getEncodedAuthority())){receiveScreen(new Intent(Intent.ACTION_VIEW,u));return true;}if(!origin().equals("https://"+u.getEncodedAuthority())||u.getPath().equals("/api/portfolio")&&("login".equals(u.getQueryParameter("action"))||"folders".equals(u.getQueryParameter("action")))){startActivity(new Intent(Intent.ACTION_VIEW,u));return true;}return false;}});

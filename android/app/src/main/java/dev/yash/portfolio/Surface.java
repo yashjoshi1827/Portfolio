@@ -7,7 +7,14 @@ import android.view.View;
 
 /** Small native drawings stay sharp across display densities and font scales. */
 final class Surface {
- static final int BACK=0xff070e1c, CARD=0xff0e192b, EDGE=0xff223652, MINT=0xff58e3ff, LIGHT=0xffedf5ff, MUTED=0xffa2b4cc;
+ static int BACK,CARD,EDGE,MINT,LIGHT,MUTED;
+ static boolean day;
+ static void theme(boolean light){
+  day=light;
+  BACK=light?0xfff4f8fe:0xff070e1c;CARD=light?0xffffffff:0xff0e192b;
+  EDGE=light?0xffc9d9eb:0xff223652;MINT=light?0xff006b88:0xff58e3ff;
+  LIGHT=light?0xff142943:0xffedf5ff;MUTED=light?0xff49617d:0xffa2b4cc;
+ }
  static GradientDrawable panel(int fill,int edge,int radius,float density){
   GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(radius*density);
   if(edge!=0)d.setStroke(Math.max(1,Math.round(density)),edge);return d;
@@ -18,7 +25,11 @@ final class Surface {
   void line(Canvas c,float... xy){Path path=new Path();path.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)path.lineTo(xy[i],xy[i+1]);c.drawPath(path,p);}
   protected void onDraw(Canvas c){c.save();float s=Math.min(getWidth(),getHeight())/26f;c.translate((getWidth()-26*s)/2,(getHeight()-26*s)/2);c.scale(s,s);
    p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.65f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-   switch(name){case "Habits":line(c,2,13,7,13,10,4,15,22,18,13,24,13);break;
+   switch(name){
+   case "Menu":line(c,4,6,22,6);line(c,4,13,22,13);line(c,4,20,22,20);break;
+   case "Sun":c.drawCircle(13,13,5,p);for(int i=0;i<8;i++){line(c,13,2,13,5);c.rotate(45,13,13);}break;
+   case "Moon":Path moon=new Path();moon.moveTo(11,3);moon.cubicTo(7,14,16,18,23,15);moon.cubicTo(20,27,3,25,3,13);moon.quadTo(3,6,11,3);c.drawPath(moon,p);break;
+   case "Habits":line(c,2,13,7,13,10,4,15,22,18,13,24,13);break;
    case "Notes":c.drawRoundRect(5,3,21,23,3,3,p);line(c,9,9,17,9);line(c,9,14,17,14);break;
    case "Projects":c.drawRoundRect(7,7,19,19,2,2,p);for(int i=9;i<=17;i+=4){c.drawLine(i,4,i,7,p);c.drawLine(i,19,i,22,p);c.drawLine(4,i,7,i,p);c.drawLine(19,i,22,i,p);}break;
    case "Library":line(c,4,5,4,21,9,21,9,5,4,5);line(c,12,5,12,21);line(c,15,6,19,5,23,20,19,21,15,6);break;
@@ -105,12 +116,12 @@ final class Surface {
    p.setStrokeWidth(1);p.setStyle(Paint.Style.STROKE);
    c.save();
    for(int i=0;i<60;i++){
-    p.setColor(i<percent*phase*.6f?MINT:0xff38577b);
+    p.setColor(i<percent*phase*.6f?MINT:(Surface.day?0xffacc6df:0xff38577b));
     c.drawLine(54,6,54,i%5==0?11:9,p);c.rotate(6,54,60);
    }
-   c.restore();p.setStrokeWidth(6);p.setColor(0xff213754);c.drawCircle(54,60,44,p);
+   c.restore();p.setStrokeWidth(6);p.setColor((Surface.day?0xffd8e6f5:0xff213754));c.drawCircle(54,60,44,p);
    p.setStrokeCap(Paint.Cap.ROUND);
-   p.setShader(new LinearGradient(15,98,93,12,0xff8392ff,MINT,Shader.TileMode.CLAMP));
+   p.setShader(new LinearGradient(15,98,93,12,(Surface.day?0xff695ada:0xff8392ff),MINT,Shader.TileMode.CLAMP));
    c.drawArc(10,16,98,104,-90,percent*3.6f*phase,false,p);
    p.setShader(null);p.setStrokeCap(Paint.Cap.BUTT);
    p.setTextAlign(Paint.Align.CENTER);label(c,Math.round(percent)+"%",54,68,LIGHT,23,Typeface.DEFAULT_BOLD);
@@ -120,8 +131,8 @@ final class Surface {
    p.setTextAlign(Paint.Align.CENTER);
    for(int j=0;j<7;j++){
     float x=136+23*j,ratio=due[j]==0?0:checks[j]/(float)due[j];
-    p.setColor(0xff203250);c.drawRoundRect(x-7,51,x+7,96,3,3,p);
-    p.setColor(j==day?MINT:0xff9c92ff);c.drawRoundRect(x-7,96-45*ratio*phase,x+7,96,3,3,p);
+    p.setColor((Surface.day?0xffdfebf8:0xff203250));c.drawRoundRect(x-7,51,x+7,96,3,3,p);
+    p.setColor(j==day?MINT:(Surface.day?0xff675cc7:0xff9c92ff));c.drawRoundRect(x-7,96-45*ratio*phase,x+7,96,3,3,p);
     label(c,days[j],x,113,j==day?MINT:MUTED,10,Typeface.MONOSPACE);
    }
    c.restore();

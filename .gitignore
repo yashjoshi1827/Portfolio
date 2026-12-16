@@ -26,3 +26,5 @@ android/**/build/
 *.keystore
 *.p12
 android/app/src/main/assets/desk/
+
+dist/vendor/scan/

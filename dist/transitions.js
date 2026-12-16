@@ -90,9 +90,9 @@ export function installMotion(){
      run(halo,{scale:[.25,1.55],opacity:[.9,0],duration:355,onComplete:()=>halo.remove()});
    }
    if(!el.matches('.cell'))run(el,{scale:[.968,1],duration:210,ease:'out(3)'});
-   if(el.id==='toggle-nav')requestAnimationFrame(()=>{
-     const links=document.querySelectorAll('.navlinks.expanded a');
-     run(links,{opacity:[.3,1],x:[-7,0],delay:stagger(25),duration:210});
+   if(el.id==="toggle-nav")requestAnimationFrame(()=>{
+     const links=document.querySelectorAll('#all-sections:not([hidden]) a');
+     if(links.length)run(links,{opacity:[.3,1],x:[-7,0],delay:stagger(25),duration:210});
    });
  },true);
 }

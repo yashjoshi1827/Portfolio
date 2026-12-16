@@ -20,6 +20,10 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.9",
-    "esbuild": "0.28.2"
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/hin": "1.0.0",
+    "esbuild": "0.28.2",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
   }
 }

@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {profile,projects,skills,leadership} from '../dist/data.js';
-import {toolPage} from '../dist/tool-routes.js';
+import {toolPage,toolsMenu,workspaceMenu,collections,canonical} from '../dist/tool-routes.js';
 const code=fs.readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
 const body=code.slice(0,code.indexOf('// APP_BOOT')).replace(/^import .*\n/gm,'');
 const elements=new Map();
 const element=s=>{if(!elements.has(s))elements.set(s,{addEventListener(){},close(){},showModal(){},classList:{add(){},remove(){}},textContent:'',innerHTML:''});return elements.get(s);};
-const context={icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
+const context={toolsMenu,workspaceMenu,collections,canonical,icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
 vm.createContext(context);
 vm.runInContext(body+`\nrender=async()=>{}; closeModal=()=>{};toast=()=>{};persist=async(store,value)=>{};user={id:'owner'};globalThis.api={markdown,home,nav,projectPage,logCard,doAction,loginPage,setState:s=>state=s,getState:()=>state};`,context);
 const a=context.api;
@@ -16,22 +16,30 @@ assert.equal(projects.length,8);
 const home=a.home();
 for(const p of projects)assert.ok(home.includes(p.name),p.name+' must be present on full résumé homepage');
 assert.ok(home.includes('7.89'));
-for (const page of ['today','notes','projects','software','material']) assert.ok(home.includes('href="#tools/'+page+'"'));
+assert.deepEqual(toolsMenu.map(row=>row[1]),['Habits','Habit grid','Progress']);
+assert.ok(home.includes('href="#tools/today"'));
+for (const [page] of collections) {
+ const target='workspace/'+page;
+ assert.equal(canonical('tools/'+page),target);
+ assert.ok(home.includes('href="#'+target+'"'));
+ assert.ok(a.nav().includes('href="#'+target+'"'));
+}
+for(const [page] of workspaceMenu)assert.ok(a.nav().includes('href="#workspace'+(page?'/'+page:'')+'"'),page);
 assert.ok(!home.includes('#lab'));
 assert.ok(home.includes('class="silicon"'));
-assert.ok(home.includes('href="#notes"'),'Public article shortcut should not require login');
-assert.ok(shortcuts().includes('href="#tools/articles"'));
+assert.ok(shortcuts(true).includes('href="#notes"'),'Public article shortcut should not require login');
+assert.ok(shortcuts().includes('href="#workspace/articles"'));
 assert.ok(meter(0).includes('stroke-dasharray="0 100"'));
 assert.ok(meter(80).includes('aria-label="80% complete"'));
 const assetList=JSON.parse(fs.readFileSync(new URL('../dist/sw.js',import.meta.url),'utf8').split('const ASSETS=')[1].split(';')[0]);
-for(const item of ['design.js','transitions.js','vendor/anime.esm.min.js','vendor/anime-LICENSE.md']){
+for(const item of ['theme.js','appearance.css','scan.js','design.js','transitions.js','vendor/anime.esm.min.js','vendor/anime-LICENSE.md']){
  assert.ok(assetList.includes('./'+item),'Required by offline web and Android: '+item);
  assert.ok(fs.existsSync(new URL('../dist/'+item,import.meta.url)));
 }
 context.location.hash='#tools/today';
 assert.equal(toolPage('tools/today'),'today');
-assert.ok(a.nav().includes('href="#tools/today" class="active" aria-current="page"'),'The portfolio header stays on the tracker with Daily tools selected');
-assert.ok(a.projectPage('rc-car').includes('#tools/projects?group=rc-car'));
+assert.ok(a.nav().includes('href="#tools/today" class="active" aria-current="page"'),'The portfolio header stays on the tracker with Productivity selected');
+assert.ok(a.projectPage('rc-car').includes('#workspace/projects?group=rc-car'));
 context.location.hash='#home';
 for(const fake of ['your.email@example.com','+91-XXXXXXXXXX','github.com/username'])assert.ok(!home.includes(fake));
 const malicious='<img src=x onerror=alert(1)>\n<script>alert(1)</script>\n**bold**\n```\n<a onclick=x>\n```';

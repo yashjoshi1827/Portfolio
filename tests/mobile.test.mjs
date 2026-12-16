@@ -24,3 +24,10 @@ const anchor=new Anchor();Object.assign(anchor,{tagName:'A',href:'blob:'+origin+
 assert.equal(messages[0].name,'backup.json');
 assert.deepEqual(Buffer.concat(messages.filter(x=>x.op==='chunk').map(x=>Buffer.from(x.data,'base64'))),data);
 console.log('Mobile checked: shared catalog, simulation removal and full native export byte stream.');
+
+const studio=fs.readFileSync(new URL('../android/app/src/main/java/dev/yash/portfolio/Studio.java',import.meta.url),'utf8');
+const {workspaceMenu,toolsMenu}=await import('../dist/tool-routes.js');
+for(const [key] of workspaceMenu)assert.ok(studio.includes('"workspace'+(key?'/'+key:'')+'"'),key);
+for(const [key] of toolsMenu)assert.ok(studio.includes('"tools/'+key+'"'),key);
+assert.ok(studio.includes('StudioTheme/')&&studio.includes('window.studioTheme'));
+assert.ok(studio.includes('PRODUCTIVITY')&&!studio.includes('DAILY TOOLS'));

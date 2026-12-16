@@ -1,3 +1,4 @@
+import './scan-assets.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
