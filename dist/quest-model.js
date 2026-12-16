@@ -1,3 +1,4 @@
+import {cleanProfile} from './presentation.js';
 export const periods=['daily','weekly'];
 export const categories=['Projects','Notes','Study Material','Software','Others'];
 const pad=n=>String(n).padStart(2,'0');
@@ -51,9 +52,11 @@ export function validate(s) {
  if(s.groups&&!Array.isArray(s.groups))bad();
  const groups=(s.groups||[]).map(g=>{
   if(!g||!['Projects','Notes','Software','Study Material'].includes(g.kind)||typeof g.id!=='string'||!/^[\w-]{1,90}$/.test(g.id)||typeof g.name!=='string'||!g.name.trim()||g.name.length>100)bad();
-  return {id:g.id,kind:g.kind,name:g.name,parent:String(g.parent||''),domain:String(g.domain||'')};
+  return {id:g.id,kind:g.kind,name:g.name,parent:String(g.parent||''),domain:String(g.domain||''),
+   ...(Number.isSafeInteger(g.rank)&&g.rank>=0?{rank:g.rank}:{}),...(g.removed===true?{removed:true}:{}),
+   ...(typeof g.listed==='boolean'?{listed:g.listed}:{}),...(typeof g.summary==='string'?{summary:g.summary.slice(0,650)}:{})};
  });
- return normalize({groups,...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
+ return normalize({groups,...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
   if(!h||typeof h.id!=='string'||!/^[\w-]{1,90}$/.test(h.id)||ids.has(h.id)||typeof h.name!=='string'||!h.name.trim()||h.name.length>80||!categories.concat(['Learning','Wellbeing','Personal']).includes(h.category)||!periods.concat('monthly').includes(h.freq)||!validDate(h.start)||!(h.archived===''||validDate(h.archived)&&h.archived>=h.start)||!h.checks||typeof h.checks!=='object'||Array.isArray(h.checks))bad();
   if(h.target!=null&&(!Number.isInteger(h.target)||h.target<1||h.target>31||h.freq!=='daily'))bad();
   ids.add(h.id);for(const [p,v] of Object.entries(h.checks))if(!validDate(v)||v<h.start||(h.archived&&v>=h.archived)||p!==start(h.freq,v))bad();

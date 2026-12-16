@@ -2,7 +2,7 @@ import {attachScanner} from './scan.js';
 import {icon,meter} from './design.js';
 import {toolsMenu,sectionPath} from './tool-routes.js';
 import {categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
-import {groups,locationFor} from './filing.js';
+import {groups,locationFor,changeGroup,isBuiltIn,reorderGroup} from './filing.js';
 import {syncStatus} from './studio-sync.js';
 
 const section={projects:'Projects',notes:'Notes',material:'Study Material',software:'Software',articles:'Articles'};
@@ -111,7 +111,7 @@ function connectSelect(form,s,kind,selected){
   box.hidden=parent.value!=='new';box.querySelectorAll('input').forEach(input=>input.disabled=box.hidden);
   const holder=form.querySelector('[data-child]');
   const label=childLabel[kind];if(!label)return;
-  const rows=s.groups.filter(g=>g.parent===parent.value&&g.kind===kind);
+  const rows=groups(s).filter(g=>g.parent===parent.value&&g.kind===kind);
   holder.innerHTML='<label>'+label+'<select name="child">'+rows.map(g=>option(g.id,g.name)).join('')+option('new','＋ Create '+label.toLowerCase())+'</select></label><div>'+field('childName',label+' name')+'</div>';
   const child=form.elements.child;
   if(rows.some(g=>g.id===selected))child.value=selected;
@@ -174,7 +174,41 @@ function habitForm(ctx,s,h){
   };
  }
 }
+function orderedList(rows,anchor){
+ return '<ol class="ordered-sections">'+rows.map((g,i)=>'<li><div class="group-label">'+anchor(g)+'</div>'+
+ '<div class="sort-buttons">'+[-1,1].map(step=>'<button data-sort-id="'+esc(g.id)+'" data-sort-step="'+step+'" aria-label="Move '+esc(g.name)+(step===1?' down':' up')+'" '+(i+step<0||i+step>=rows.length?'disabled':'')+'>'+(step===1?'↓':'↑')+'</button>').join('')+
+ '<button data-modify="'+esc(g.id)+'" aria-label="Edit '+esc(g.name)+'">Edit</button></div></li>').join('')+'</ol>';
+}
+function editGroup(ctx,s,id,page){
+ const current=groups(s).find(g=>g.id===id);
+ if(!current)return;
+ const {kind,parent}=current,project=kind==='Projects';
+ const label=parent?childLabel[kind]:parentLabel[kind];
+ const original=ctx.projects.find(p=>p.id===id);
+ const body='<label>'+label+' name<input name="name" required maxlength="100" value="'+esc(current.name)+'"></label>'+
+ (kind==='Notes'&&!parent?'<label>Domain<input name="domain" maxlength="80" required value="'+esc(current.domain)+'"></label>':'')+
+ (parent?'<label>Move to '+parentLabel[kind].toLowerCase()+'<select name="parent">'+groups(s).filter(row=>row.kind===kind&&!row.parent).map(row=>option(row.id,[row.domain,row.name].filter(Boolean).join(' / '))).join('')+'</select></label>':'')+
+ (project?'<label>Project summary<textarea name="summary" maxlength="650" rows="4">'+esc(current.summary??original?.summary)+'</textarea></label><label class="d-check"><input type="checkbox" name="listed" '+((current.listed??isBuiltIn(id))?'checked':'')+'> Show name and summary on public portfolio</label><small>Files and journal entries have their own publishing controls.</small>':'')+
+ '<p>Your uploads, journals and habits stay linked. Drive updates folder paths after sync.</p>'+
+ (project?'<button type="button" data-discontinue>Delete project</button>':'');
+ const form=showForm(ctx,'Edit '+label.toLowerCase(),body,'Save changes',async d=>{
+  await transact(t=>changeGroup(t,id,{name:d.name,domain:d.domain||'',parent:d.parent||'',...(project?{summary:d.summary.trim(),listed:!!d.listed}:{})}));
+  location.hash=href(page,id);
+ });
+ if(parent)form.elements.parent.value=parent;
+ if(project)form.querySelector('[data-discontinue]').onclick=async()=>{
+  if(!confirm('Remove “'+current.name+'” from projects and hide its linked public entries? Linked habits will stop. You can restore this project later. Drive files, journals and past check-ins will stay intact.'))return;
+  await transact(t=>{
+   changeGroup(t,id,{removed:true});
+   for(const h of t.habits)if(!h.archived&&!h.stopped&&h.category==='Projects'&&h.link===id)stopHabit(h);
+  });
+  ctx.close();location.hash=href(page);await ctx.render();
+ };
+}
 function library(ctx,s,page,id){
+ const removed=page==='projects'?groups(s,true).filter(g=>g.kind==='Projects'&&g.removed):[];
+ const archive=removed.length?'<details class="archived-projects"><summary>Deleted projects ('+removed.length+')</summary>'+removed.map(g=>'<div><span>'+esc(g.name)+'</span><button data-restore-group="'+esc(g.id)+'">Restore</button></div>').join('')+'</details>':'';
+
  const kind=section[page],all=groups(s).filter(g=>g.kind===kind);
  const current=all.find(g=>g.id===id);
  const folder=current?.parent||current?.id;
@@ -187,11 +221,11 @@ function library(ctx,s,page,id){
  const done=final&&entries.filter(f=>!f.final).every(f=>final.inputs?.includes(f.id));
  const controls=ready?'<div class="quick-actions"><button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>'+
  (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+
- (kind==='Projects'&&current&&!current.parent&&ctx.projects.some(p=>p.id===id)?'<a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
- const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+top.map(anchor).join('')+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button></aside>';
+ (kind==='Projects'&&current&&!current.parent?'<a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
+ const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button>'+orderedList(top,anchor)+archive+'</aside>';
  return title(kind,kind==='Articles'?'<a href="#workspace/articles">Reading shelf '+icon('arrow',15)+'</a>':'','Workspace')+
  '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
- (folder&&childLabel[kind]?'<div class="subgroups">'+children.map(anchor).join('')+'<button data-child-new>＋ New '+childLabel[kind].toLowerCase()+'</button></div>':'')+
+ (folder&&childLabel[kind]?'<div class="subgroups">'+'<button data-child-new>＋ New '+childLabel[kind].toLowerCase()+'</button>'+orderedList(children,anchor)+'</div>':'')+
  (kind==='Notes'?'<p>Save dated entries or add older material without a date. Complete the unit to combine the originals into one PDF.</p>':'')+
  (!ready?'<p>Choose or create a '+(folder?childLabel[kind]:parentLabel[kind]).toLowerCase()+' to view its files.</p>':'')+controls+
  linked.map(h=>'<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join('')+
@@ -259,6 +293,17 @@ export async function mountDaily(ctx,page){
   const button=event.target.closest('button');if(!button||button.dataset.action)return;
   const d=button.dataset;
   try{
+   if(d.modify)return editGroup(ctx,s,d.modify,page);
+   if(d.restoreGroup){
+    if(!confirm('Restore this project and its previously published items? Discontinued habits stay in history.'))return;
+    await transact(t=>changeGroup(t,d.restoreGroup,{removed:false}));
+    location.hash=href(page,d.restoreGroup);return ctx.render();
+   }
+   if(d.sortId){
+    button.disabled=true;await transact(t=>reorderGroup(t,d.sortId,Number(d.sortStep)));await ctx.render();
+    const target=Array.from(document.querySelectorAll('[data-sort-id]')).find(el=>el.dataset.sortId===d.sortId&&el.dataset.sortStep===d.sortStep);
+    target?.closest('li')?.scrollIntoView({block:'nearest'});target?.focus({preventScroll:true});return;
+   }
    if('new'in d||d.edit)return habitForm(ctx,s,s.habits.find(h=>h.id===d.edit));
    if(d.check){button.disabled=true;await transact(t=>{const h=t.habits.find(row=>row.id===d.check);if(h&&!h.stopped&&!h.archived)toggle(t,h.id,d.day)});return ctx.render()}
    if(d.move){offset=Math.min(0,offset+Number(d.move));return ctx.render()}

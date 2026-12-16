@@ -1,5 +1,8 @@
+import {publicProjects} from '../dist/filing.js';
+import {devices,verifyKey} from '../lib/devices.js';
+import {publicGallery,cleanProfile,removedProjects} from '../dist/presentation.js';
 import {seal,unseal} from '../lib/recovery.js';
-import {folderAccess,storeGrant,beginUpload,rootFolder,arrangeFile} from '../lib/drive-folders.js';
+import {folderAccess,storeGrant,beginUpload,rootFolder,categoryFolders,arrangeFile} from '../lib/drive-folders.js';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -7,10 +10,11 @@ const owner='yashjoshi1827@gmail.com', google='https://www.googleapis.com', driv
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const keys=['logs','notes','announcements'];
 export function published(s){
- const result={};
+ const hidden=removedProjects(s);
+ const result={projectCatalog:publicProjects(s.tracker),gallery:publicGallery(s),profile:cleanProfile(s.tracker?.profile)};
  const allowed={logs:['title','project','objective','work','results','problems','next','at'],notes:['title','category','project','markdown','at'],announcements:['title','body','at']};
- for(const key of keys)result[key]=(s.records?.[key]||[]).filter(x=>!x._deleted&&x.published&&typeof x.published==='object').map(x=>({id:x.id,updated:x.published.at,published:Object.fromEntries(allowed[key].filter(k=>typeof x.published[k]==='string').map(k=>[k,x.published[k]]))}));
- result.pdfs=(s.records?.files||[]).filter(x=>!x._deleted&&x.gallery&&x.shared===true&&x.type==='application/pdf').map(({id,name,project,progress})=>({id,name,project,progress}));
+ for(const key of keys)result[key]=(s.records?.[key]||[]).filter(x=>!x._deleted&&!hidden.has(x.published?.project)&&x.published&&typeof x.published==='object').map(x=>({id:x.id,updated:x.published.at,published:Object.fromEntries(allowed[key].filter(k=>typeof x.published[k]==='string').map(k=>[k,x.published[k]]))}));
+ result.pdfs=(s.records?.files||[]).filter(x=>!x._deleted&&!hidden.has(x.project||x.link)&&x.gallery&&x.shared===true&&x.type==='application/pdf').map(({id,name,project,progress})=>({id,name,project,progress}));
  return result;
 }
 function sign(type,life){
@@ -68,8 +72,10 @@ export default async function handler(req,res){
  const recovery=valid(cookies.admin,'admin')&&cookies.drive_repair!==config.DRIVE_RECONNECT?cookies.drive_repair:undefined;
  const origin=config.PORTFOLIO_ORIGIN?.trim().replace(/\/+$/,''),callback=origin+'/api/portfolio?action=callback';
  try{
- if(method!=='GET'&&req.headers.origin&&req.headers.origin!==origin)throw fail(403,'Invalid origin.');
- if(action==='session'&&method==='GET')return res.json({admin,configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT))});
+ const phoneOrigin='https://yashjoshiportfolio-zeta.vercel.app';
+ const mobileHost=req.headers.origin===phoneOrigin&&'https://'+req.headers.host===phoneOrigin;
+ if(method!=='GET'&&req.headers.origin&&req.headers.origin!==origin&&!mobileHost)throw fail(403,'Invalid origin.');
+ if(action==='session'&&method==='GET')return res.json({admin,owner:valid(cookies.admin,'admin'),configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT))});
  if((action==='login'||action==='folders')&&method==='GET'){
   const folders=action==='folders';
   // The Android browser has a separate cookie jar. Always verify the Google owner on return.
@@ -119,14 +125,22 @@ export default async function handler(req,res){
   await token(recovery);return res.json({value:recovery});
  }
  if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0)]);return res.json({ok:true})}
- const publicGet=method==='GET'&&['public','pdf'].includes(action);
+ if(['device-exchange','device-refresh'].includes(action)&&method==='POST'){
+  const key=verifyKey(action==='device-exchange'?'pair':'device',(req.headers.authorization||'').replace(/^Bearer /,''));
+  return res.json(await devices(await token(),action,key,sign));
+ }
+ if(['pair','devices','revoke'].includes(action)){
+  if(!valid(cookies.admin,'admin'))throw fail(admin?403:401,'Manage Android devices in the signed-in owner browser.');
+  if(method!==(action==='devices'?'GET':'POST'))throw fail(405,'Unsupported method.');
+  return res.json(await devices(await token(recovery),action,req.body||{},sign));
+ }
+ const publicGet=method==='GET'&&['public','pdf','media'].includes(action);
  if(!publicGet&&!admin)throw fail(401,'Sign in as the owner.');
  if(action==='mobile'&&method==='GET'){
   const key=(req.headers.authorization||'').replace(/^Bearer /,'');if(!valid(key,'phone'))throw fail(401,'Pair this device first.');
   const route=['tools/today','tools/notebook','workspace/files'].includes(req.query.route)?req.query.route:'workspace';
   const age=Math.min(3600,Math.floor((Number(key.split('.')[1])-Date.now())/1000));res.setHeader('Set-Cookie',cookie('admin',sign('companion',age*1000),age));return res.redirect(302,origin+'/#'+route);
  }
- if(action==='pair'&&method==='POST'&&valid(cookies.admin,'admin'))return res.json({token:sign('phone',43200000)});
  const access=await token(recovery),headers={Authorization:'Bearer '+access},id=config.DRIVE_STATE_ID;
  const meta=google+'/drive/v2/files/'+encodeURIComponent(id);
  const etag=async()=>(await jsonResponse(await fetch(meta+'?fields=etag',{headers}))).etag;
@@ -145,6 +159,11 @@ export default async function handler(req,res){
   const folders=await folderAccess(access);
   return res.json({connected:!!folders,repair:!!recovery,folderId:folders?await rootFolder(folders,false):null});
  }
+ if(action==='drive-links'&&method==='POST'){
+  const folders=await folderAccess(access);
+  if(!folders)throw fail(409,'Connect Drive folders first.');
+  return res.json({folders:await categoryFolders(folders)});
+ }
  if(action==='arrange'&&method==='POST'){
   const {state,revision}=await latest();
   if(req.body?.revision!==revision)throw fail(409,'Drive changed. Sync before arranging files.');
@@ -153,13 +172,26 @@ export default async function handler(req,res){
   if(!item||!file)throw fail(404,'Attachment not found.');
   return res.json(await arrangeFile(access,item,file,state.tracker));
  }
- if(action==='upload'&&method==='POST')return res.json(await beginUpload(access,req.body||{},req.headers.origin?origin:null));
- if(['pdf','attachment'].includes(action)&&method==='GET'){
+ if(action==='upload'&&method==='POST')return res.json(await beginUpload(access,req.body||{},req.headers.origin||null));
+ if(['pdf','media','attachment'].includes(action)&&method==='GET'){
   const {state}=await latest(),key=String(req.query.id||'');
   if(action==='pdf'&&!published(state).pdfs.some(x=>x.id===key))throw fail(404,'PDF unavailable.');
   const match=state.index.find(x=>x.id===key);if(!match)throw fail(404,'File unavailable.');
-  const r=await fetch(drive+encodeURIComponent(match.fileId)+'?alt=media',{headers:match.visible?{Authorization:'Bearer '+await folderAccess(access)}:headers});if(!r.ok)throw fail(502,'Attachment unavailable.');
-  res.setHeader('Content-Type',action==='pdf'?'application/pdf':'application/octet-stream');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");return await pipeline(Readable.fromWeb(r.body),res);
+  const item=action==='media'&&publicGallery(state).find(f=>f.id===key);
+  if(action==='media'&&!item)throw fail(404,'File unavailable.');
+  const source=match.visible?{Authorization:'Bearer '+await folderAccess(access)}:{...headers};
+  if(item&&/^bytes=(?:\d+-\d*|-\d+)$/.test(req.headers.range||''))source.Range=req.headers.range;
+  const r=await fetch(drive+encodeURIComponent(match.fileId)+'?alt=media',{headers:source});
+  if(r.status===416)return res.status(416).end();
+  if(!r.ok)throw fail(502,'Attachment unavailable.');
+  const mime=item?.type||(action==='pdf'?'application/pdf':'application/octet-stream');
+  if(r.status===206)res.status(206);
+  if(item){
+   res.setHeader('Accept-Ranges','bytes');
+   for(const key of ['Content-Range','Content-Length'])if(r.headers.get(key)&&!r.headers.get('content-encoding'))res.setHeader(key,r.headers.get(key));
+   if(!/^(video|image)\//.test(mime))res.setHeader('Content-Disposition',(mime==='application/pdf'?'inline':'attachment')+"; filename*=UTF-8''"+encodeURIComponent(item.name).replace(/'/g,'%27'));
+  }
+  res.setHeader('Content-Type',mime);res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");return await pipeline(Readable.fromWeb(r.body),res);
  }
  throw fail(404,'Unknown operation.');
  }catch(e){if(!res.headersSent)res.status(e.status||500).json({error:((admin&&e.status)||e.status<500)?e.message:'Drive is unavailable. The owner can reconnect in Setup & export.'});}

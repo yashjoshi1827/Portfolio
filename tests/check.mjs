@@ -1,3 +1,4 @@
+import {cleanProfile,safeType,profileFields} from '../dist/presentation.js';
 import {icon,silicon,shortcuts,meter} from '../dist/design.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -8,7 +9,7 @@ const code=fs.readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
 const body=code.slice(0,code.indexOf('// APP_BOOT')).replace(/^import .*\n/gm,'');
 const elements=new Map();
 const element=s=>{if(!elements.has(s))elements.set(s,{addEventListener(){},close(){},showModal(){},classList:{add(){},remove(){}},textContent:'',innerHTML:''});return elements.get(s);};
-const context={toolsMenu,workspaceMenu,collections,canonical,icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
+const context={cleanProfile,safeType,profileFields,toolsMenu,workspaceMenu,collections,canonical,icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
 vm.createContext(context);
 vm.runInContext(body+`\nrender=async()=>{}; closeModal=()=>{};toast=()=>{};persist=async(store,value)=>{};user={id:'owner'};globalThis.api={markdown,home,nav,projectPage,logCard,doAction,loginPage,setState:s=>state=s,getState:()=>state};`,context);
 const a=context.api;

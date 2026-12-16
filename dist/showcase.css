@@ -1,0 +1,118 @@
+@media screen {
+ .nav .brand {min-width:0}
+ .nav .brand b{white-space:nowrap;max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+ .portrait{border-radius:50%;height:40px;width:40px;object-fit:cover;border:1px solid var(--accent-line)}
+ .intro h1 a{color:inherit;overflow-wrap:anywhere}
+ .hero-photo{display:grid;place-items:center;position:relative;background:radial-gradient(circle,var(--accent-bg),transparent 66%);padding:26px}
+ .hero-photo img{border:2px solid var(--cyan);box-shadow:0 0 0 10px var(--surface),0 0 0 11px var(--accent-line);width:clamp(170px,21vw,370px);border-radius:50%}
+ .quick.public-links{grid-template-columns:repeat(4,1fr)}
+ .viewer-strip{display:flex;align-items:center;justify-content:center;background:var(--accent-bg);padding:12px;gap:18px;font-size:14px}
+ .viewer-strip a,.drive-shortcuts a{font-weight:650;color:var(--cyan)}
+ .android-shell .viewer-strip{position:sticky;top:0;z-index:20}
+ .android-shell:has(.viewer-strip) body .topbar{display:block}
+ .android-shell:has(.viewer-strip) .nav .brand,.android-shell:has(.viewer-strip) .nav .nav-actions{display:none}
+ .android-shell:has(.viewer-strip) .nav .navlinks{display:flex;overflow:auto;width:100%;white-space:nowrap}
+ .drive-shortcuts,.device-row,.identity-photo,.gallery-controls{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+ .drive-shortcuts{margin-top:18px;font-size:14px}
+ .device-row{padding-block:14px;justify-content:space-between;border-bottom:1px solid var(--line)}
+ .profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+ .profile-fields .wide{grid-column:1/-1}
+ .identity label{display:grid;gap:7px;color:var(--muted);min-width:0;font-size:14px}
+ .identity input,.identity textarea{width:100%;min-width:0;font:inherit;font-size:16px;color:var(--ink);padding:12px;background:var(--control);border:1px solid var(--line);border-radius:10px}
+ .identity textarea{resize:vertical;min-height:100px;line-height:1.5}
+ .identity-photo{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:24px}
+ #portraitPreview>*{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--accent-bg);color:var(--cyan);font-size:24px}
+ .identity-photo label{flex:1 1 220px}
+ .showcase{padding-bottom:48px}
+ .gallery-controls{padding-block:16px;border-block:1px solid var(--line)}
+ .gallery-controls .actions{margin:0 auto 0 0;display:flex;flex-wrap:wrap;gap:8px}
+ .gallery-controls [aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:var(--contrast)}
+ .gallery-controls select{width:auto;max-width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding-inline:12px}
+ .showcase .section-head{margin-block:16px;align-items:center}
+ .exhibits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:clamp(16px,1.4vw,30px)}
+ .exhibit{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface);min-width:0;overflow-wrap:anywhere}
+ .framing{background:var(--surface2);aspect-ratio:16/10;overflow:hidden}
+ .framing a,.framing img,.framing video{display:block;width:100%;height:100%;object-fit:contain}
+ .framing video{background:#090b11}
+ .paper{height:100%;display:grid;align-content:center;justify-items:center;gap:12px;color:var(--violet);font:600 13px monospace;letter-spacing:.12em;background:radial-gradient(circle at 50% 120%,var(--halo),transparent),repeating-linear-gradient(135deg,transparent 0 16px,var(--dot) 16px 17px)}
+ .caption{padding:20px}
+ .caption small{color:var(--cyan)}
+ .caption h3{margin-top:8px}
+ .caption p{margin:6px 0;color:var(--muted)}
+ .reels{height:clamp(350px,73dvh,1080px);scroll-snap-type:y mandatory;overflow-y:auto;max-width:1080px;margin:auto;border-radius:18px}
+ .reels .exhibit{scroll-snap-align:start;scroll-snap-stop:always;height:100%;display:grid;grid-template-columns:2fr 1fr;align-items:center}
+ .reels .framing{width:100%;height:100%;aspect-ratio:auto;min-height:0}
+ .reels .caption{max-height:100%;overflow:auto}
+}
+@media screen and (max-width:1350px){.nav .navlinks{gap:1.05vw;font-size:13px}}
+@media screen and (max-width:1180px){.nav #primary{display:none}}
+@media screen and (max-width:760px){
+ .profile-fields{grid-template-columns:minmax(0,1fr)}
+ .quick.public-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reels .exhibit{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ .reels .caption{max-height:150px;padding:14px}
+ .gallery-controls{gap:9px}
+ .gallery-controls select{flex:1 1 126px;min-width:0}
+ .gallery-controls .actions .button{font-size:13px;padding:9px;flex:auto}
+ .gallery-controls .actions{width:100%}
+ .brand .portrait{width:34px;height:34px}
+}
+@media print{.viewer-strip{display:none}.hero-photo img{width:110px;border-radius:50%}}
+@media screen and (max-width:1180px){
+ .nav .brand b{display:block;min-width:0}
+ .nav-actions{margin-left:auto}
+}
+@media screen and (max-width:500px){
+ .nav .brand{gap:7px}
+ .nav .brand b{font-size:14px}
+ .nav .brand .portrait{flex:none}
+}
+@media screen{
+ .framing .paper a{width:auto;height:auto;color:var(--cyan)}
+ .framing .paper{text-align:center}
+ .identity [role=status]{color:var(--cyan)}
+ .intro h1 a:hover{color:var(--ink)}
+ .intro-text,.skill-grid h3{overflow-wrap:anywhere}
+}
+@media screen{
+ .android-shell:has(.viewer-strip) .nav #primary{display:flex;overscroll-behavior-x:contain}
+ .android-shell:has(.viewer-strip) body .topbar{position:relative;top:auto}
+ .android-shell:has(.viewer-strip) .nav #primary a{flex:none}
+ .android-shell:has(.viewer-strip) .nav{min-height:48px}
+ .android-shell:has(.viewer-strip) .nav #primary a{padding-block:14px}
+}
+@media screen{
+ .workspace-main .folders aside,.daily .folders .subgroups{display:block;min-width:0}
+ .daily .folders aside>[data-group],.daily .folders .subgroups>[data-child-new]{width:100%;margin-bottom:10px}
+ .ordered-sections{margin:0;padding:0;list-style:none;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;counter-reset:unit}
+ .ordered-sections>li{counter-increment:unit;display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-block:7px}
+ .ordered-sections .group-label{flex:1 1 130px;min-width:0}
+ .ordered-sections .group-label a{width:100%;overflow-wrap:anywhere;white-space:normal}
+ .subgroups .group-label a:before{content:counter(unit,decimal-leading-zero);padding-right:12px;font:12px monospace;color:var(--cyan)}
+ .daily .folders aside .group-label a,.daily .folders .subgroups .group-label a{display:block;max-width:100%;width:100%;padding:10px}
+ .daily .folders aside .group-label a small{display:block;white-space:normal;overflow-wrap:anywhere}
+ .sort-buttons{display:flex;align-items:center;gap:5px}
+ .daily .ordered-sections .sort-buttons button,#writingOrder .sort-buttons button{font-size:14px;line-height:1;min-width:38px;min-height:38px;padding:7px 10px;margin:0;flex:none}
+ .daily .ordered-sections .sort-buttons button:disabled{opacity:.36}
+ .daily .folders aside .ordered-sections>li{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .daily .folders aside .sort-buttons{justify-content:space-between;padding-inline:3px}
+ .daily .folders aside .sort-buttons button:last-child{flex:1}
+ .archived-projects{margin-top:18px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+ .archived-projects summary{cursor:pointer}
+ .archived-projects>div{display:grid;gap:5px;padding-top:12px}
+ .daily-form button[data-discontinue]{color:#e48180;border-color:currentColor}
+ #writingOrder input{flex:1 1 150px;min-width:0}
+}
+@media screen and (max-width:760px){
+ .daily .folders aside .ordered-sections>li{display:flex;gap:6px}
+ .daily .folders aside .ordered-sections .group-label{flex:1 1 110px}
+ .daily .folders aside .sort-buttons{padding:0}
+ .daily .ordered-sections .sort-buttons button{min-height:44px;min-width:40px}
+ .daily .folders aside .ordered-sections{max-height:42dvh;overflow:auto}
+}
+.home-settings{margin:24px 0;padding:15px 0;border-block:1px solid var(--line)}
+.home-settings summary{cursor:pointer;font-weight:600}
+.home-settings li{justify-content:space-between}
+.home-settings li label{display:flex;align-items:center}
+.home-settings label input[type=checkbox]{width:19px;height:19px;accent-color:var(--cyan)}
+.home-settings li button{min-height:42px;padding-inline:12px}

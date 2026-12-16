@@ -3,7 +3,7 @@ import {transact,validate} from './quest-model.js';
 const endpoint='/api/portfolio?action=';
 export async function call(action,method='GET',data){
  const r=await fetch(endpoint+action,{method,cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
- if(r.status===401&&action!=='session'){location.replace('/#workspace');setTimeout(()=>location.reload(),0);throw Error('Owner session expired. Sign in again.')}
+ if(r.status===401&&action!=='session'){if(navigator.userAgent.includes('PortfolioStudioMobile/'))throw Error('Waiting for phone access to renew…');location.replace('/#workspace');setTimeout(()=>location.reload(),0);throw Error('Owner session expired. Sign in again.')}
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Drive is unavailable.');return r.json();
 }
 let current,callbacks,busy=false,pending=0,status='',loop;
@@ -41,9 +41,9 @@ export async function syncNow(organize=false,force=false){
    if(!last){
     const {records}=await callbacks.snapshot(),tracker=await transact();
     const hasWorkspace=Object.values(records).some(list=>list.length);
-    const hasHabits=tracker.groups?.length||tracker.sections?.length||tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
+    const hasHabits=tracker.profile?.name||tracker.groups?.length||tracker.sections?.length||tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
     if(hasWorkspace||hasHabits){
-     const occupied=remote.state.tracker.groups?.length||remote.state.tracker.sections?.length||Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
+     const occupied=remote.state.tracker.profile?.name||remote.state.tracker.groups?.length||remote.state.tracker.sections?.length||Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
      if(occupied)throw Error('This device and Drive both contain work. Export a backup, then choose Load latest.');
      localStorage.setItem(revKey,remote.revision);changed();tell('Moving existing device records to Drive');return;
     }
