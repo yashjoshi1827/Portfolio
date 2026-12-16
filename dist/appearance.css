@@ -100,7 +100,7 @@
  [data-theme=light] :is(.intro-text h1 span,.intro h1 span){background:linear-gradient(110deg,#006782,#1149a3);background-clip:text;color:transparent}
  [data-theme=light] :is(.quick a,.daily .d-block,.stat,.callout,.entry,.editor,.empty,.file-card,.side,.empty-icon){background:var(--surface);border-color:var(--line);color:var(--ink)}
  [data-theme=light] .side{background:transparent}
- [data-theme=light] :is(.button,.daily button,.daily-form button,.filter,#reader button,.icon-button,.button.quiet,input:not([type=checkbox]),textarea,select,[contenteditable=true],.form-row input,.form-row select,.form-row textarea){background:#f2f7fd;border-color:#bfcee2;color:var(--ink)}
+ [data-theme=light] :is(.button,.daily button,.daily-form button,.filter,:where(#reader) button,.icon-button,.button.quiet,input:not([type=checkbox]),textarea,select,[contenteditable=true],.form-row input,.form-row select,.form-row textarea){background:#f2f7fd;border-color:#bfcee2;color:var(--ink)}
  [data-theme=light] :is(.filter.active,.quick a:hover,.button:hover,.daily button:not(:disabled):hover,.project-card:hover,.daily-form button:hover,#reader button:hover,.icon-button:hover,.daily .folders .selected,.subgroups .selected,.daily-nav .selected){background:var(--accent-bg);color:var(--cyan);border-color:#80bbc9}
  [data-theme=light] :is(.button.primary,.daily button.primary,.daily-form button.primary,.daily .cell[aria-pressed=true]){background:var(--cyan);color:white;border-color:var(--cyan)}
  [data-theme=light] :is(.button.primary:hover,.daily button.primary:not(:disabled):hover,.daily-form button.primary:hover,.daily .cell[aria-pressed=true]:hover){background:#00516b;color:white}

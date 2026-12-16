@@ -1,4 +1,5 @@
-import {folderAccess,storeGrant,beginUpload} from '../lib/drive-folders.js';
+import {seal,unseal} from '../lib/recovery.js';
+import {folderAccess,storeGrant,beginUpload,rootFolder,arrangeFile} from '../lib/drive-folders.js';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -24,47 +25,100 @@ function valid(value,type){
 }
 const cookie=(name,value,age)=>name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
 const authURL='https://oauth2.googleapis.com/token';
-async function jsonResponse(r){if(!r.ok)throw fail(502,'Google Drive could not complete the request.');return r.json()}
+async function jsonResponse(r){
+ if(!r.ok){
+  if(r.status===404)throw fail(502,'Drive could not find the workspace. Check DRIVE_STATE_ID and the owner account. Do not create a second workspace.');
+  if(r.status===403)throw fail(502,'Google denied workspace access. Check Drive API access and reconnect with the owner account.');
+  throw fail(502,'Drive could not read or save the workspace. Retry from Drive settings.');
+ }
+ return r.json();
+}
+async function exchange(params){
+ const r=await fetch(authURL,{method:'POST',body:new URLSearchParams({...params,client_id:process.env.GOOGLE_CLIENT_ID,client_secret:process.env.GOOGLE_CLIENT_SECRET})});
+ const data=await r.json();
+ if(!r.ok||!data.access_token){
+  const code=data.error==='invalid_grant'?'expired':data.error==='invalid_client'?'client':'exchange';
+  throw Object.assign(fail(502,code==='client'?'Check the Google client ID and secret on Vercel.':code==='expired'?'Google authorization expired. Choose Reconnect Drive in Setup & export.':'Google sign-in is temporarily unavailable. Please retry.'),{code});
+ }
+ return data;
+}
+async function verifyOwner(access){
+ const response=await fetch(google+'/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+access}});
+ if(!response.ok)throw Object.assign(fail(502,'Google could not verify the owner email. Reconnect Drive.'),{code:'identity'});
+ const who=await response.json();
+ if(who.email!==owner||!who.verified_email)throw Object.assign(fail(403,'Use the verified portfolio owner account.'),{code:'owner'});
+}
 let cached;
-async function token(){
- if(cached&&cached.until>Date.now())return cached.token;
- const {GOOGLE_CLIENT_ID:client_id,GOOGLE_CLIENT_SECRET:client_secret,GOOGLE_REFRESH_TOKEN:refresh_token}=process.env;
- if(!refresh_token||!process.env.DRIVE_STATE_ID)throw fail(503,'Owner Drive storage has not been connected.');
- const data=await jsonResponse(await fetch(authURL,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',client_id,client_secret,refresh_token})}));
- const who=await jsonResponse(await fetch(google+'/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+data.access_token}}));
- if(who.email!==owner||!who.verified_email)throw fail(403,'Storage must belong to the portfolio owner.');
- cached={token:data.access_token,until:Date.now()+Math.max(0,data.expires_in-60)*1000};return cached.token;
+async function token(override){
+ const sealed=override||process.env.DRIVE_RECONNECT;
+ const source=sealed||process.env.GOOGLE_REFRESH_TOKEN;
+ if(!source||!process.env.DRIVE_STATE_ID)throw fail(503,'Owner Drive storage has not been connected.');
+ if(cached?.source===source&&cached.until>Date.now())return cached.token;
+ let refresh_token;
+ try{refresh_token=sealed?unseal(sealed):source}catch{throw fail(502,'The saved connection no longer matches this workspace. Reconnect Drive.')}
+ const data=await exchange({grant_type:'refresh_token',refresh_token});
+ await verifyOwner(data.access_token);
+ cached={source,token:data.access_token,until:Date.now()+Math.max(0,data.expires_in-90)*1000};return cached.token;
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const config=process.env,action=String(req.query.action||'public'),method=req.method;
  const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(v=>v.trim().split('=')));
  const admin=valid(cookies.admin,'admin')||valid(cookies.admin,'companion')||valid((req.headers.authorization||'').replace(/^Bearer /,''),'phone');
- const origin=config.PORTFOLIO_ORIGIN,callback=origin+'/api/portfolio?action=callback';
+ const recovery=valid(cookies.admin,'admin')&&cookies.drive_repair!==config.DRIVE_RECONNECT?cookies.drive_repair:undefined;
+ const origin=config.PORTFOLIO_ORIGIN?.trim().replace(/\/+$/,''),callback=origin+'/api/portfolio?action=callback';
  try{
  if(method!=='GET'&&req.headers.origin&&req.headers.origin!==origin)throw fail(403,'Invalid origin.');
- if(action==='session'&&method==='GET')return res.json({admin,configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&config.GOOGLE_REFRESH_TOKEN)});
+ if(action==='session'&&method==='GET')return res.json({admin,configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT))});
  if((action==='login'||action==='folders')&&method==='GET'){
   const folders=action==='folders';
-  if(folders&&!valid(cookies.admin,'admin'))throw fail(401,'Sign in on the website first.');
+  // The Android browser has a separate cookie jar. Always verify the Google owner on return.
+  if(origin&&req.headers.host&&req.headers.host!==new URL(origin).host)return res.redirect(302,origin+'/api/portfolio?action='+action);
   if(!origin||!config.GOOGLE_CLIENT_ID)throw fail(503,'Configure owner sign-in on Vercel first.');
   const state=sign(folders?'folders':'state',600000);res.setHeader('Set-Cookie',cookie('oauth',state,600));
   return res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:folders?'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata':'openid email',state,login_hint:owner,prompt:folders?'consent':'select_account',...(folders?{access_type:'offline'}:{})}));
  }
  if(action==='callback'&&method==='GET'){
-  const folders=valid(req.query.state,'folders')&&valid(cookies.admin,'admin');
-  if((!folders&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)throw fail(403,'Sign-in expired. Try again.');
-  const data=await jsonResponse(await fetch(authURL,{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',code:req.query.code||'',client_id:config.GOOGLE_CLIENT_ID,client_secret:config.GOOGLE_CLIENT_SECRET,redirect_uri:callback})}));
-  const who=await jsonResponse(await fetch(google+'/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+data.access_token}}));
-  if(who.email!==owner||!who.verified_email)throw fail(403,'This Google account has viewer access only.');
-  if(folders){
-   await storeGrant(await token(),data);
-   res.setHeader('Set-Cookie',cookie('oauth','',0));
-   return res.redirect(302,origin+'/#workspace/settings?organized=1');
-  }
-  res.setHeader('Set-Cookie',[cookie('oauth','',0),cookie('admin',sign('admin',43200000),43200)]);return res.redirect(302,origin+'/#tools/today');
+  const folders=valid(req.query.state,'folders');
+  const landing=reason=>res.redirect(303,origin+'/#workspace/settings?drive='+reason);
+  res.setHeader('Referrer-Policy','no-referrer');
+  if((!folders&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)return landing('timeout');
+  res.setHeader('Set-Cookie',cookie('oauth','',0));
+  if(req.query.error||!req.query.code)return landing('cancelled');
+  try{
+   const data=await exchange({grant_type:'authorization_code',code:req.query.code,redirect_uri:callback});
+   await verifyOwner(data.access_token);
+   const next=[cookie('oauth','',0),cookie('admin',sign('admin',43200000),43200)];
+   res.setHeader('Set-Cookie',next);
+   if(!folders)return res.redirect(303,origin+'/#tools/today');
+   const scopes=(data.scope||'').split(' ');
+   if(!data.refresh_token||!['drive.file','drive.appdata'].every(s=>scopes.includes('https://www.googleapis.com/auth/'+s)))return landing('permission');
+   if(!config.DRIVE_STATE_ID)return landing('workspace');
+   const check=async access=>{
+    const r=await fetch(drive+encodeURIComponent(config.DRIVE_STATE_ID)+'?fields=id,trashed,spaces',{headers:{Authorization:'Bearer '+access}});
+    if(!r.ok)return false;
+    const f=await r.json();
+    return f.id===config.DRIVE_STATE_ID&&!f.trashed&&f.spaces?.includes('appDataFolder');
+   };
+   // Never make reconnect depend on a working *old* refresh token.
+   if(!await check(data.access_token))return landing('workspace');
+   const renewed=seal(data.refresh_token);
+   const access=await token(renewed);
+   if(!await check(access))return landing('workspace');
+   let healthy=false;
+   try{healthy=await check(await token())}catch{}
+   next.push(cookie('drive_repair',healthy?'':renewed,healthy?0:43200));
+   res.setHeader('Set-Cookie',next);
+   await storeGrant(access,data);
+   await rootFolder(access);
+   return landing(healthy?'connected':'renewed');
+  }catch(e){return landing(['owner','client','identity','exchange','expired'].includes(e.code)?e.code:'storage')}
  }
- if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',cookie('admin','',0));return res.json({ok:true})}
+ if(action==='repair-value'&&method==='POST'){
+  if(!recovery||req.headers.origin!==origin)throw fail(403,'Reconnect Drive as the owner in this browser first.');
+  await token(recovery);return res.json({value:recovery});
+ }
+ if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0)]);return res.json({ok:true})}
  const publicGet=method==='GET'&&['public','pdf'].includes(action);
  if(!publicGet&&!admin)throw fail(401,'Sign in as the owner.');
  if(action==='mobile'&&method==='GET'){
@@ -73,7 +127,7 @@ export default async function handler(req,res){
   const age=Math.min(3600,Math.floor((Number(key.split('.')[1])-Date.now())/1000));res.setHeader('Set-Cookie',cookie('admin',sign('companion',age*1000),age));return res.redirect(302,origin+'/#'+route);
  }
  if(action==='pair'&&method==='POST'&&valid(cookies.admin,'admin'))return res.json({token:sign('phone',43200000)});
- const access=await token(),headers={Authorization:'Bearer '+access},id=config.DRIVE_STATE_ID;
+ const access=await token(recovery),headers={Authorization:'Bearer '+access},id=config.DRIVE_STATE_ID;
  const meta=google+'/drive/v2/files/'+encodeURIComponent(id);
  const etag=async()=>(await jsonResponse(await fetch(meta+'?fields=etag',{headers}))).etag;
  const latest=async()=>{for(let i=0;i<3;i++){const revision=await etag();const state=await jsonResponse(await fetch(drive+encodeURIComponent(id)+'?alt=media',{headers}));if(revision===await etag())return {state,revision}}throw fail(409,'Workspace changed while loading. Retry.');};
@@ -87,7 +141,18 @@ export default async function handler(req,res){
   if(r.status===412)throw fail(409,'Another device saved changes. Export your local edits before loading the latest version.');
   const savedRevision=(await jsonResponse(r)).etag;return res.json({revision:savedRevision});
  }
- if(action==='folders-status'&&method==='GET')return res.json({connected:Boolean(await folderAccess(access))});
+ if(action==='folders-status'&&method==='GET'){
+  const folders=await folderAccess(access);
+  return res.json({connected:!!folders,repair:!!recovery,folderId:folders?await rootFolder(folders,false):null});
+ }
+ if(action==='arrange'&&method==='POST'){
+  const {state,revision}=await latest();
+  if(req.body?.revision!==revision)throw fail(409,'Drive changed. Sync before arranging files.');
+  const item=state.index.find(x=>x.id===req.body.id);
+  const file=state.records.files.find(x=>x.id===req.body.id&&!x._deleted);
+  if(!item||!file)throw fail(404,'Attachment not found.');
+  return res.json(await arrangeFile(access,item,file,state.tracker));
+ }
  if(action==='upload'&&method==='POST')return res.json(await beginUpload(access,req.body||{},req.headers.origin?origin:null));
  if(['pdf','attachment'].includes(action)&&method==='GET'){
   const {state}=await latest(),key=String(req.query.id||'');
@@ -97,5 +162,5 @@ export default async function handler(req,res){
   res.setHeader('Content-Type',action==='pdf'?'application/pdf':'application/octet-stream');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");return await pipeline(Readable.fromWeb(r.body),res);
  }
  throw fail(404,'Unknown operation.');
- }catch(e){if(!res.headersSent)res.status(e.status||500).json({error:e.status?e.message:'Request failed.'});}
+ }catch(e){if(!res.headersSent)res.status(e.status||500).json({error:((admin&&e.status)||e.status<500)?e.message:'Drive is unavailable. The owner can reconnect in Setup & export.'});}
 }

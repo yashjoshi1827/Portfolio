@@ -72,7 +72,7 @@ function grid(s,today){
  ['daily','weekly'].map(freq=>{
   const weekly=freq==='weekly',days=weekly?range(4,i=>shift(first,7*i)):range(7,i=>shift(monday,i));
   const rows=s.habits.filter(h=>h.freq===freq&&h.start<=shift(monday,6)&&(!h.archived||h.archived>days[0]||h.stopped===today));
-  return '<section class="d-block"><h2>'+(weekly?'Weekly · week starting':'Daily')+'</h2><div class="table-scroll"><table><thead><tr><th>Habit</th>'+days.map(d=>'<th'+(d===(weekly?start('weekly',today):today)?' class="current-day" aria-current="date"':'')+'>'+ (weekly?short(d):fmt(d,{weekday:'short'})+'<br>'+d.slice(-2))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(h=>'<tr><th>'+esc(h.name)+(h.archived?'<small>Discontinued</small>':'')+'</th>'+days.map(d=>'<td>'+cell(h,d,today)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>';
+  return '<section class="d-block"><h2>'+(weekly?'Weekly · week starting':'Daily')+'</h2><div class="table-scroll"><table class="'+freq+'"><thead><tr><th>Habit</th>'+days.map(d=>'<th'+(d===(weekly?start('weekly',today):today)?' class="current-day" aria-current="date"':'')+'>'+ (weekly?short(d):fmt(d,{weekday:'short'})+'<br>'+d.slice(-2))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(h=>'<tr><th>'+esc(h.name)+(h.archived?'<small>Discontinued</small>':'')+'</th>'+days.map(d=>'<td>'+cell(h,d,today)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>';
  }).join('');
 }
 function progress(s,today){

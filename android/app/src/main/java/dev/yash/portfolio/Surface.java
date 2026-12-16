@@ -11,9 +11,9 @@ final class Surface {
  static boolean day;
  static void theme(boolean light){
   day=light;
-  BACK=light?0xfff4f8fe:0xff070e1c;CARD=light?0xffffffff:0xff0e192b;
-  EDGE=light?0xffc9d9eb:0xff223652;MINT=light?0xff006b88:0xff58e3ff;
-  LIGHT=light?0xff142943:0xffedf5ff;MUTED=light?0xff49617d:0xffa2b4cc;
+  BACK=light?0xfff5f7f5:0xff101118;CARD=light?0xffffffff:0xff1a1b26;
+  EDGE=light?0xffd6dfdd:0xff333548;MINT=light?0xff006f58:0xff71ecc2;
+  LIGHT=light?0xff18232f:0xfff6f5fc;MUTED=light?0xff526376:0xffb1b1c9;
  }
  static GradientDrawable panel(int fill,int edge,int radius,float density){
   GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(radius*density);
@@ -116,12 +116,12 @@ final class Surface {
    p.setStrokeWidth(1);p.setStyle(Paint.Style.STROKE);
    c.save();
    for(int i=0;i<60;i++){
-    p.setColor(i<percent*phase*.6f?MINT:(Surface.day?0xffacc6df:0xff38577b));
+    p.setColor(i<percent*phase*.6f?MINT:(Surface.day?0xffacc6df:0xff53566a));
     c.drawLine(54,6,54,i%5==0?11:9,p);c.rotate(6,54,60);
    }
-   c.restore();p.setStrokeWidth(6);p.setColor((Surface.day?0xffd8e6f5:0xff213754));c.drawCircle(54,60,44,p);
+   c.restore();p.setStrokeWidth(6);p.setColor((Surface.day?0xffd8e6f5:0xff37394e));c.drawCircle(54,60,44,p);
    p.setStrokeCap(Paint.Cap.ROUND);
-   p.setShader(new LinearGradient(15,98,93,12,(Surface.day?0xff695ada:0xff8392ff),MINT,Shader.TileMode.CLAMP));
+   p.setShader(new LinearGradient(15,98,93,12,(Surface.day?0xff695ada:0xffa788ff),MINT,Shader.TileMode.CLAMP));
    c.drawArc(10,16,98,104,-90,percent*3.6f*phase,false,p);
    p.setShader(null);p.setStrokeCap(Paint.Cap.BUTT);
    p.setTextAlign(Paint.Align.CENTER);label(c,Math.round(percent)+"%",54,68,LIGHT,23,Typeface.DEFAULT_BOLD);
@@ -131,8 +131,8 @@ final class Surface {
    p.setTextAlign(Paint.Align.CENTER);
    for(int j=0;j<7;j++){
     float x=136+23*j,ratio=due[j]==0?0:checks[j]/(float)due[j];
-    p.setColor((Surface.day?0xffdfebf8:0xff203250));c.drawRoundRect(x-7,51,x+7,96,3,3,p);
-    p.setColor(j==day?MINT:(Surface.day?0xff675cc7:0xff9c92ff));c.drawRoundRect(x-7,96-45*ratio*phase,x+7,96,3,3,p);
+    p.setColor((Surface.day?0xffdfebf8:0xff36384b));c.drawRoundRect(x-7,51,x+7,96,3,3,p);
+    p.setColor(j==day?MINT:(Surface.day?0xff675cc7:0xffbca2ff));c.drawRoundRect(x-7,96-45*ratio*phase,x+7,96,3,3,p);
     label(c,days[j],x,113,j==day?MINT:MUTED,10,Typeface.MONOSPACE);
    }
    c.restore();

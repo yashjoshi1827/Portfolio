@@ -90,7 +90,7 @@ function notesPublic(inside=false){const ns=publicRecords('notes');return `<div 
 function updatesPublic(){const a=publicRecords('announcements');return `<div class="container">${head('Progress / What’s next','Updates & announcements','Upcoming work and approved project milestones. Private reminders remain in the workspace.')}<div class="two-col"><section><h2>Announcements</h2>${a.length?a.sort((a,b)=>b.updated.localeCompare(a.updated)).map(x=>`<article class="record"><small>${date(x.published.at)}</small><h3>${esc(x.published.title)}</h3><p>${esc(x.published.body)}</p></article>`).join(''):empty('No announcements yet','Upcoming work will appear here after it is reviewed and published.')}</section><section><h2>Project updates</h2>${publicRecords('logs').length?publicRecords('logs').map(x=>logCard(x,true)).join(''):empty('A timeline of the work','Project updates can include what worked, what did not, and the next experiment.')}</section></div><div class="section"><a class="text-link" href="#gallery">Explore the gallery ↗</a></div></div>`;}
 function sidebar(page){
  const icons={journal:'projects',writing:'notes',files:'material',goals:'check',announcements:'articles',settings:'workspace'};
- return `<aside class="side"><div class="side-label">Workspace</div>${workspaceMenu.map(([p,t])=>
+ return `<aside class="side"><button class="section-picker" aria-expanded="false" aria-label="Workspace sections">${icon('grid',16)}${workspaceMenu.find(([p])=>p===page)?.[1]||'Workspace'}${icon('chevron',18)}</button><div class="side-label">Workspace</div>${workspaceMenu.map(([p,t])=>
  `${p==='journal'?'<div class="side-label secondary">Manage</div>':''}<a href="#workspace${p?'/'+p:''}" ${p===page?'class="active" aria-current="page"':''}>${icon(icons[p]||p||'grid',16)}${t}</a>`
  ).join('')}<a href="#tools/today">${icon('today')}Productivity</a></aside>`;
 }
@@ -107,7 +107,7 @@ function filesWorkspace(){return `${head('Workspace / Files','Files, gallery & r
 function goalsWorkspace(){return `${head('Workspace / Direction','Goals & private reminders','Set a next step and a target date. Goals remain private.')}<div class="dashboard-actions">${button('+ New goal','new-goal','primary')}</div><div class="callout">The app shows reminders when you open the workspace. Use “Add to calendar” for a downloadable calendar reminder. Background push and email reminders are not connected.</div>${state.goals.length?`<div class="record-list">${state.goals.slice().sort((a,b)=>(a.done-b.done)||((a.due||'9999').localeCompare(b.due||'9999'))).map(g=>`<article class="record ${!g.done&&g.due&&new Date(g.due+'T23:59:59')<new Date()?'reminder-due':''}"><div class="record-meta">${pill(g.done?'Completed':'Private goal',g.done?'':'gray')}<span>${g.due?'Target: '+date(g.due+'T12:00:00'):'No target date'}</span></div><h3>${esc(g.title)}</h3><p>${esc(g.body||'')}</p><div class="actions">${button(g.done?'Reopen':'Mark complete','toggle-goal','small',`data-id="${g.id}"`)}${button('Edit','edit-goal','small quiet',`data-id="${g.id}"`)}${g.due?button('Add to calendar ↓','calendar','small quiet',`data-id="${g.id}"`):''}${button('Delete','delete-goal','small quiet',`data-id="${g.id}"`)}</div></article>`).join('')}</div>`:empty('What do you want to work toward?','Create a private milestone, study goal, experiment or application deadline.')}`;}
 function announcementWorkspace(){return `${head('Workspace / Sharing','Public announcements','Write an upcoming-work announcement, review it, then publish a snapshot.')}<div class="dashboard-actions">${button('+ Draft announcement','new-announcement','primary')}</div><div class="callout">Publishing approves a separate public snapshot. It becomes visible to visitors after a successful cloud sync; later draft edits stay private.</div>${state.announcements.length?`<div class="record-list">${state.announcements.map(a=>`<article class="record"><div class="record-meta">${pill(a.published?'Draft + published snapshot':'Private draft','gray')}<span>${date(a.updated)}</span></div><h3>${esc(a.title)}</h3><p>${esc(a.body)}</p><div class="actions">${button('Edit','edit-announcement','small',`data-id="${a.id}"`)}${button(a.published?'Update public snapshot':'Publish snapshot','publish-announcement','small',`data-id="${a.id}"`)}${a.published?button('Unpublish','unpublish-announcement','small quiet',`data-id="${a.id}"`):''}${button('Delete','delete-announcement','small quiet',`data-id="${a.id}"`)}</div></article>`).join('')}</div>`:empty('Share what is coming next','Announcements are separate from private goals and reminders.')}`;}
 function settings(){if(user?.id==='personal-device')return ownerPanel();return `${head('Workspace / Account','Your work, across devices.','Private drafts sync to your account. Only approved text snapshots are public.')}<section class="panel"><h2>Cloud account</h2><p>${esc(user?.email||'')}</p><p id="syncStatus" role="status">${esc(syncMessage)}</p><div class="actions">${button('Sync now','cloud-sync','primary')}${button('Change password','cloud-password')}${button('Sign out','cloud-logout','quiet')}</div><p class="help">Offline work is available on a device where you previously signed in. Signing out locks the workspace here and retains pending drafts for your next sign-in.</p></section><section class="section"><h2>Upload queue & conflicts</h2><div id="queueDetails">Loading queue…</div></section><section class="panel"><h2>Install on your devices</h2><p>Android: open this site in Chrome → ⋮ → Add to Home screen → Install. Windows: use the install icon in Chrome or Edge.</p><button class="button primary" data-install>Install engineering journal ↗</button><p class="help">This is an installable web app, not an APK. Keep it open for syncing and uploads; Android may pause work when the app is closed.</p></section><section class="section"><h2>Bring your existing work</h2><p>Import drafts saved by the previous version on this browser. The originals remain intact. Imported text starts private, even if it had a local preview snapshot.</p>${button('Import previous device workspace','cloud-migrate')}<div class="actions spacer">${button('Export text records ↓','export')}${button('Import text export','import')}${button('Check device storage','storage')}</div><p id="storageInfo" class="help"></p><p class="help">Text exports omit attachment bytes. Download important files separately. Cloud storage is not an independent backup.</p></section><section class="panel"><h2>Connection status</h2><p>Email/password, private uploads and text sync: configured when your backend setup is complete.</p><p>Google Drive / Photos: Not connected. Public media, expiring share links and background push reminders: not implemented in this release.</p><p>Storage: 45 MB per file in this app; Supabase Free currently includes 1 GB. A regular video archive will need a larger storage provider. Failed uploads stay on the originating device.</p></section>`;}
-function loginPage(){return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Viewer mode</div><h1>Owner workspace</h1><p>Browse the public portfolio freely. The editor and private tracker open after owner sign-in.</p><a class="button primary" href="/api/portfolio?action=login">Sign in with Google</a></section></main>'}
+function loginPage(){return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Viewer mode</div><h1>Owner workspace</h1>'+connectionNotice()+'<p>Browse the public portfolio freely. The editor and private tracker open after owner sign-in.</p><a class="button primary" href="/api/portfolio?action=login">Sign in with Google</a></section></main>'}
 async function writeEntries(entries){
  if(!user||!entries.length)throw Error('Sign in first.');
  const created=new Date().toISOString();
@@ -151,10 +151,7 @@ async function drawPage(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[];route=
  if(tool)return renderTool(tool);
  document.title='Yash Joshi — Engineering Portfolio';const ws=route.startsWith('workspace');if(ws&&!user){$('#app').innerHTML=nav(true)+loginPage()+foot();return;}let body='';if(ws){const page=route.split('/')[1]||'';if(collections.some(([k])=>k===page)&&(page!=='articles'||new URLSearchParams(location.hash.split('?')[1]).get('view')==='files'))return renderTool(page,true);
  if(page==='writing')customSections=(await trackerTransaction()).sections||[];const views={'':dashboard,journal,writing:notesWorkspace,articles:()=>notesPublic(true),files:filesWorkspace,goals:goalsWorkspace,announcements:announcementWorkspace,settings};body=`<div class="workspace">${sidebar(page)}<main id="main" class="workspace-main">${storageError?'<div class="callout warning">Device storage is unavailable. Changes cannot be saved in this browser.</div>':''}${(views[page]||dashboard)()}</main></div>`;}else{if(route==='home')body=home();else if(route==='projects')body=`<div class="container">${head('Portfolio / Projects','Projects','Projects and learning activities across electronics, robotics, signal processing and software.')}${pdfShelf('projects')}<div class="filterbar">${['All','Robotics','Embedded','MATLAB','Software','Research'].map(f=>`<button class="filter ${filter===f?'active':''}" data-filter="${esc(f)}">${esc(f)}</button>`).join('')}</div><div class="grid3">${projects.filter(p=>filter==='All'||p.category===filter).map(card).join('')}</div><div class="section"></div></div>`;else if(route.startsWith('project/'))body=projectPage(route.split('/')[1]);else if(route==='notes')body=notesPublic();else if(route==='updates')body=updatesPublic();else if(route==='gallery')body=galleryPublic();else body=`<div class="container">${head('404','Page not found')}<a class="button" href="#home">Back to portfolio</a></div>`;body=`<main id="main">${body}</main>`;}$('#app').innerHTML=nav(ws)+body+foot();mountDrive();
- if($('#folder-status')){
-  const target=$('#folder-status');
-  call('folders-status').then(r=>{target.textContent=r.connected?'Connected · New files go to My Drive / Portfolio Studio. Organize existing files to copy earlier uploads.':'Connect once from the website for visible folders. Until then, uploads use private app storage.'}).catch(e=>target.textContent=e.message);
- }
+ if($('#folder-status'))checkFolders($('#folder-status'));
  await hydrateMedia();if($('#queueDetails'))await showQueue();if(ws&&composePending){const draft=composePending;composePending=null;await doAction(draft.command,{dataset:{project:draft.project}});if(draft.topic&&document.querySelector("#noteForm [name=title]"))document.querySelector("#noteForm [name=title]").value=draft.topic+" — ";}}
 async function hydrateMedia(){for(const el of document.querySelectorAll('[data-media]')){const f=state.files.find(x=>x.id===el.dataset.media);if(!f||!/^image\/|^video\//.test(f.type))continue;try{const entry=await tx('blobs','get',f.id);if(!el.isConnected)continue;if(!entry){if(f.cloudPath||user?.id==='personal-device')el.innerHTML=button('Load private preview','cloud-preview','small',`data-id="${f.id}"`);continue;}const u=URL.createObjectURL(entry.blob);urls.push(u);if(f.type.startsWith('image/')){const img=document.createElement('img');img.src=u;img.alt=f.name;img.loading='lazy';el.append(img);}else{const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=u;el.append(v);}}catch{}}}
 function modal(title,body){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modal').showModal();}
@@ -225,7 +222,15 @@ async function doAction(action,el){if(action==='cloud-preview'&&user?.id==='pers
 }
 if(action==='studio-signout'){await call('logout','POST');location.replace('/');return}
  if(action==='studio-read'){if(!user)throw Error('Owner sign-in required.');const f=state.files.find(x=>x.id===el.dataset.id);const entry=await getFileEntry(f);if(!entry)throw Error('PDF not available.');const url=URL.createObjectURL(entry.blob);urls.push(url);modal(esc(f.name),'<p><a class="button" href="'+url+'" target="_blank" rel="noopener">Open document ↗</a></p><iframe title="PDF document" class="pdf-reader" src="'+url+'"></iframe>');return}
- if(action==='organize'){await syncNow(true);toast(syncStatus());return}
+ if(action==='organize'){
+  el.disabled=true;try{await syncNow(true,true);toast(syncStatus())}finally{el.disabled=false}return
+ }
+ if(action==='repair-copy'){
+  const {value}=await call('repair-value','POST');
+  try{await navigator.clipboard.writeText(value);toast('Copied. Paste into the sensitive DRIVE_RECONNECT value on Vercel.')}
+  catch{modal('Protected Vercel value','<p>Copy this only into DRIVE_RECONNECT. Never share it.</p><textarea readonly>'+esc(value)+'</textarea>');$('#modal textarea').select()}
+  return
+ }
  if(action==='studio-sync'){await syncNow();toast(syncStatus());return}
  if(action==='studio-load'){if(confirm('Replace local edits with the latest Drive workspace?'))await reloadDrive();return}
  if(action==='studio-pair'){const entry=await call('pair','POST');modal('Connect Android', '<p>Paste this private 12-hour access key in the native app.</p><textarea readonly>'+esc(entry.token)+'</textarea>');return}
@@ -353,7 +358,58 @@ if(client)client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')setTimeo
 async function refreshPublic(){
  try{deployedContent={...await call('public'),fromDrive:true}}catch{}
 }
-function ownerPanel(){return '<section class="panel"><div class="eyebrow">Admin workspace</div><h2>Drive & devices</h2><p>Private records and attachments sync with the owner’s Google Drive while connected. On a second device, open the same deployed portfolio.</p><p data-sync-status role="status">'+esc(syncStatus())+'</p><div class="actions">'+button('Sync now','studio-sync')+button('Load latest','studio-load')+button('Connect Android','studio-pair')+button('Sign out','studio-signout')+'</div><h3>Drive folders</h3><p id="folder-status">Checking folder access…</p><a class="button" href="/api/portfolio?action=folders">Connect Drive folders</a> '+button('Organize existing files','organize')+'<h3>Workspace backups</h3><div class="actions">'+button('Export backup','drive-export')+button('Import backup','drive-import')+'</div><p id="drive-status" role="status"></p></section>'}
+const connectionMessages={
+ connected:'Drive connected. New uploads are filed automatically.',
+ renewed:'Access restored for this browser. Finish the Vercel step below to restore other devices.',
+ timeout:'The sign-in link expired. Start again in the same browser and allow cookies.',
+ cancelled:'Google access was cancelled. Your existing files are unchanged.',
+ permission:'Approve both requested Drive permissions in Google and try again.',
+ workspace:'Drive could not verify the existing workspace. Check DRIVE_STATE_ID and the OAuth project in Vercel. Do not create another workspace.',
+ owner:'Choose the verified portfolio owner account.',client:'Check the Google client ID and secret in Vercel.',
+ identity:'Google could not verify your email. Reconnect with the owner account.',
+ expired:'The authorization code expired. Start a new connection below.',
+ exchange:'Google could not issue an access token. Check your connection and retry.',
+ storage:'Drive could not finish creating the folders. Check your storage quota and Drive API access, then try again.'
+};
+function connectionNotice(){
+ const code=new URLSearchParams(location.hash.split('?')[1]).get('drive');
+ if(!Object.hasOwn(connectionMessages,code))return '';
+ return '<p class="callout" role="status">'+connectionMessages[code]+'</p>';
+}
+function ownerPanel(){
+ const rows=[['projects','Projects','Project / Reports, videos and notes'],['notes','Notes','Domain / Subject / Unit / Month or compiled PDF'],['material','Study Material','Collection / Papers, links and videos'],['software','Software','Software / Topic / Archives'],['articles','Articles','PDFs and reading material'],['files','Files','Category / File type']];
+ return `<div class="page-heading"><div class="eyebrow">Setup & export</div><h1>Drive & devices</h1></div>
+ ${connectionNotice()}
+ <div class="drive-layout"><div class="drive-tools">
+ <section class="panel"><div class="eyebrow">${icon('cloud')} Google Drive</div><h2>Folder connection</h2>
+ <p id="folder-status" role="status">Checking folder access…</p>
+ <div class="actions"><a class="button primary" id="connect-folders" href="/api/portfolio?action=folders">Connect Drive folders</a><a id="open-drive" class="text-link" hidden>Open in Drive ↗</a></div>
+ <div class="repair" hidden><h3>Finish reconnecting</h3><p>In Vercel → Project settings → Environment variables, add or replace <code>DRIVE_RECONNECT</code> for Production as a sensitive value. Copy it below, paste it into Vercel and redeploy. Keep the original settings and session secret. Keep this value private.</p>${button('Copy protected value','repair-copy')}</div>
+ </section>
+ <section class="panel"><h2>Device sync</h2><p data-sync-status role="status">${esc(syncStatus()||'Checking Drive…')}</p>
+ <div class="actions">${button('Sync now','studio-sync')+button('Load latest','studio-load')+button('Connect Android','studio-pair')+button('Sign out','studio-signout')}</div></section>
+ <section class="panel"><h2>Workspace backups</h2><div class="actions">${button('Export backup','drive-export')+button('Import backup','drive-import')}</div><p id="drive-status" role="status"></p></section></div>
+ <section class="panel filing-preview"><div class="eyebrow">Auto-arrange</div><h2>Portfolio Studio</h2>
+ <p>After you connect, uploads go into My Drive. Earlier private uploads are copied into these folders. Other Drive files are left alone.</p>
+ ${rows.map(([key,title,detail])=>`<a href="#workspace/${key}">${icon(key==='files'?'material':key,20)}<span>${title}<small>${detail}</small></span>${icon('arrow',15)}</a>`).join('')}
+ <div class="actions"><button class="button" data-action="organize" disabled>Check & arrange files</button></div></section></div>`;
+}
+async function checkFolders(target){
+ const root=target.closest('.drive-layout');
+ const link=root.querySelector('#connect-folders');
+ try{
+  const result=await call('folders-status');
+  if(!target.isConnected)return;
+  target.textContent=result.connected?'Connected · Automatic filing is on.':'Connect once to create visible folders. Until then, files use private app storage.';
+  root.querySelector('.repair').hidden=!result.repair;
+  root.querySelector('[data-action=organize]').disabled=!result.connected;
+  if(result.connected)link.textContent='Reconnect Drive';
+  if(result.folderId){
+   const open=root.querySelector('#open-drive');open.href='https://drive.google.com/drive/folders/'+encodeURIComponent(result.folderId);
+   open.target='_blank';open.rel='noopener';open.hidden=false;
+  }
+ }catch(e){target.textContent=e.message;link.textContent='Reconnect Drive'}
+}
 function pdfShelf(section){
  const all=user?state.files.filter(f=>f.gallery&&!f._deleted):deployedContent.pdfs||[];
  const items=all.filter(f=>section==='all'||(section==='projects'?Boolean(f.project):section==='articles'?!f.project:f.project===section));
@@ -382,11 +438,19 @@ function menu(open){
  $('#all-sections').hidden=!open;if(open)$('#all-sections').scrollTop=0;
 }
 document.addEventListener('click',e=>{
+ const pick=e.target.closest('.section-picker');
+ if(pick){
+  const shown=pick.closest('.side').classList.toggle('is-open');
+  pick.setAttribute('aria-expanded',String(shown));
+ }else{
+  const side=$('.side.is-open');if(side){side.classList.remove('is-open');side.querySelector('.section-picker').setAttribute('aria-expanded','false')}
+ }
  const trigger=e.target.closest('#toggle-nav');
  if(trigger)menu(trigger.getAttribute('aria-expanded')!=='true');
  else if($('#all-sections:not([hidden])'))menu(false);
 });
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('.side.is-open')){$('.section-picker').click();$('.section-picker').focus()}
  if(e.key==='Escape'&&$('#all-sections:not([hidden])')){menu(false);$('#toggle-nav').focus()}
 });
 if((navigator.userAgent||'').includes('PortfolioStudioMobile/'))document.documentElement.classList.add('android-shell');

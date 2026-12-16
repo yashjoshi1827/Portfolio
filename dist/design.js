@@ -1,6 +1,7 @@
 import {collections} from './tool-routes.js';
 // Inline geometry keeps controls sharp in the web and embedded Android views.
 const paths = {
+ chevron:'M6 9l6 6 6-6',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
  moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  today:'M3 12h4l3-9 4 18 3-9h4',
@@ -25,9 +26,9 @@ export function shortcuts(portfolio=false){
    `<a href="#${portfolio&&key==='articles'?'notes':'workspace/'+key}">${icon(key,21)}${name}${icon('arrow',15)}</a>`).join('')+'</div>';
 }
 export function meter(pct){
- const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'#57e7ff':'#354b69'}" stroke-width="1.35"/>`).join('');
+ const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'#5ef3c0':'#354b69'}" stroke-width="1.35"/>`).join('');
  return `<div class="meter" role="img" aria-label="${pct}% complete"><svg viewBox="0 0 160 160" aria-hidden="true">
- <defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#8292ff"/><stop offset=".68" stop-color="#42d8ff"/><stop offset="1" stop-color="#86fff5"/></linearGradient></defs>
+ <defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#af8aff"/><stop offset=".68" stop-color="#44d9b5"/><stop offset="1" stop-color="#b4ffcf"/></linearGradient></defs>
  ${ticks}<g fill="none" stroke-width="9" transform="rotate(-90 80 80)">
  <circle cx="80" cy="80" r="61" stroke="#1b2e46"/>
  <circle class="arc" cx="80" cy="80" r="61" stroke="url(#sweep)" pathLength="100" stroke-dasharray="${pct} 100" stroke-linecap="${pct?'round':'butt'}"/></g></svg>
@@ -40,19 +41,23 @@ export function silicon(){
  const traces=seq(4,k=>`<g transform="rotate(${90*k})">${seq(13,i=>{
    const x=i*13-78,dx=(i-6)*12,end=230+((i*47+37*k)%110);
    const d=`M${x} -96v-${28+Math.abs(i-6)*3}l${dx} -${Math.abs(dx)}V-${end}`;
-   const color=(i+k)%3===1?'#9984ff':'#45dfff';
+   const color=(i+k)%3===1?'#c2a2ff':'#52e9ba';
    return `<path d="${d}" stroke="${color}" opacity=".35" stroke-width="1.1"/><circle cx="${x+dx}" cy="-${end}" r="3.1" fill="#102740" stroke="${color}" opacity=".84"/>`+
     ((i+k)%4===0?`<path class="trace" d="${d}" stroke="${color}" stroke-dasharray="36 268" stroke-width="2.5" filter="url(#bloom)"/>`:'');
  })}</g>`);
  const pads=seq(4,k=>`<g transform="rotate(${90*k})">${seq(17,i=>`<rect x="${i*11-91}" y="-117" width="6.5" height="24" rx="1.2" fill="url(#metal)"/>`)}</g>`);
- const tiles=seq(8,i=>`<g transform="rotate(${90*(i%4)}) translate(${i<4?-53:1} -54)">${seq(6,j=>`<path d="M0 ${j*3}h${(j%3===1?25:38)}" stroke="#66e5ff" opacity=".48" stroke-width="1.4"/>`)}</g>`);
+ const tiles=seq(8,i=>`<g transform="rotate(${90*(i%4)}) translate(${i<4?-53:1} -54)">${seq(6,j=>`<path d="M0 ${j*3}h${(j%3===1?25:38)}" stroke="#66f5ce" opacity=".48" stroke-width="1.4"/>`)}</g>`);
  return `<div class="silicon" aria-hidden="true"><svg viewBox="0 0 560 372" fill="none">
  <defs>
- <linearGradient id="die" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#264368"/><stop offset=".46" stop-color="#0a213d"/><stop offset="1" stop-color="#342376"/></linearGradient>
- <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24578b"/><stop offset=".3" stop-color="#80faff"/><stop offset=".66" stop-color="#497eb2"/><stop offset="1" stop-color="#153556"/></linearGradient>
- <linearGradient id="rim"><stop stop-color="#46f1ff"/><stop offset=".6" stop-color="#4192f5"/><stop offset="1" stop-color="#ad8eff"/></linearGradient>
+ <linearGradient id="die" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#394975"/><stop offset=".46" stop-color="#0c2732"/><stop offset="1" stop-color="#342376"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24578b"/><stop offset=".3" stop-color="#8bffcf"/><stop offset=".66" stop-color="#497eb2"/><stop offset="1" stop-color="#153556"/></linearGradient>
+ <linearGradient id="rim"><stop stop-color="#52ffca"/><stop offset=".6" stop-color="#37b1a2"/><stop offset="1" stop-color="#c399ff"/></linearGradient>
  <filter id="bloom" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  </defs>
+ <g fill="none" stroke-width=".8">
+ <ellipse class="chip-orbit" cx="280" cy="201" rx="213" ry="116" stroke="var(--violet)" stroke-dasharray="1 7"/>
+ <ellipse class="chip-orbit" cx="280" cy="201" rx="232" ry="132" stroke="var(--cyan)" stroke-dasharray="23 175 4 58"/>
+ </g>
  <g transform="translate(280 210) scale(1 .56) rotate(45)">
  <rect x="-142" y="-142" width="284" height="284" rx="17" stroke="#457eb2" stroke-dasharray="4 7"/>
  ${traces}
@@ -74,7 +79,7 @@ export function silicon(){
  <rect x="-67" y="-67" width="134" height="134" rx="4" fill="url(#die)" stroke="url(#rim)" stroke-width="2.2" filter="url(#bloom)"/>
  <rect x="-59" y="-59" width="118" height="118" stroke="#3984c3"/>${tiles}
  <rect x="-34" y="-34" width="68" height="68" fill="#091c3c" stroke="#57d1ff"/>
- <path d="M-21 0h9l6-15L5 16l6-16h10" stroke="#75f6ff" stroke-width="3.4" stroke-linejoin="round" filter="url(#bloom)"/>
+ <path d="M-21 0h9l6-15L5 16l6-16h10" stroke="#92ffca" stroke-width="3.4" stroke-linejoin="round" filter="url(#bloom)"/>
  </g></g>
  <g stroke="#82d6fc" opacity=".58"><path d="M39 57h16m-8-8v16M505 57h16m-8-8v16M39 314h16m-8-8v16M505 314h16m-8-8v16"/></g>
  </svg></div>`;
