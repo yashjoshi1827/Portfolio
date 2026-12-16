@@ -1,4 +1,4 @@
-const CACHE='yash-review-daily-3';
+const CACHE='yash-review-daily-31';
 const ASSETS=[
  "./",
  "./app.js",
@@ -7,6 +7,10 @@ const ASSETS=[
  "./config.js",
  "./daily.css",
  "./daily.js",
+ "./design.js",
+ "./transitions.js",
+ "./vendor/anime.esm.min.js",
+ "./vendor/anime-LICENSE.md",
  "./data.js",
  "./drive.js",
  "./filing.js",

@@ -63,7 +63,7 @@ public final class Studio extends Activity {
  void refresh(){if(pending||origin().isEmpty()||!shown||screen.equals("Connect")||screen.equals("Advanced")||isFinishing())return;runTask(true,()->{String old=revision;JSONObject fresh=api("public","GET",null);boolean same=feed.toString().equals(fresh.toString());feed=fresh;prefs.edit().putString("feed",fresh.toString()).apply();if(paired())fetchState();else if(state!=null)state=null;refreshCatalog();keepLayout=same&&old.equals(revision);status="Synced "+java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date());});}
  void go(String name){boolean leavingLive=web!=null;
  if(web!=null&&!allowExit){final WebView active=web;active.evaluateJavascript("Boolean(localStorage.getItem('studio-drive-dirty'))",dirty->{if(web!=active)return;if("true".equals(dirty)){new AlertDialog.Builder(this).setTitle("Changes waiting to sync").setMessage("Stay here until Drive confirms the save, or leave your draft on this device and sync it next time.").setNegativeButton("Stay here",null).setPositiveButton("Leave with local draft",(dlg,which)->leaveLive(name)).show();}else leaveLive(name);});return;}
- if(web!=null){files.closeChannel();web.stopLoading();if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}screen=name;render();if(!name.equals("Advanced")&&android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(.8f);content.setTranslationY(dp(5));content.animate().alpha(1).translationY(0).setDuration(165).start();}if(leavingLive)refresh();}
+ if(web!=null){files.closeChannel();web.stopLoading();if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}screen=name;render();if(!name.equals("Advanced")&&android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(.5f);content.setTranslationY(dp(12));content.animate().alpha(1).translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}if(leavingLive)refresh();}
  boolean allowExit;
  void leaveLive(String name){allowExit=true;try{go(name);}finally{allowExit=false;}}
  LinearLayout root,content;
@@ -75,27 +75,27 @@ public final class Studio extends Activity {
  TextView text(String value,int size,int color){TextView t=type(value,size,color,false);t.setLineSpacing(dp(2),1);t.setPadding(0,dp(5),0,dp(5));body.addView(t);return t;}
  void title(String value){TextView h=text(value,29,TEXT);h.setTypeface(Typeface.create("sans-serif-medium",0));h.setPadding(0,dp(6),0,dp(12));}
  void label(String value){TextView t=text(value,12,CYAN);t.setLetterSpacing(.08f);t.setTypeface(Typeface.MONOSPACE);t.setPadding(0,dp(14),0,dp(5));}
- LinearLayout card(LinearLayout parent){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(13),dp(16),dp(14));box.setBackground(panel(Surface.CARD,Surface.EDGE,16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(box,lp);return box;}
- Button button(LinearLayout parent,String s,Runnable action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(TEXT);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(9),dp(15),dp(9));b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setStateListAnimator(null);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x448de8d6),panel(0xff263140,Surface.EDGE,12),null));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getOrientation()==1?-1:-2,-2);lp.topMargin=dp(4);lp.bottomMargin=dp(4);parent.addView(b,lp);return b;}
+ LinearLayout card(LinearLayout parent){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(13),dp(16),dp(14));box.setBackground(panel(Surface.CARD,Surface.EDGE,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);parent.addView(box,lp);return box;}
+ Button button(LinearLayout parent,String s,Runnable action){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(TEXT);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(9),dp(15),dp(9));b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));Surface.press(b);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4458e3ff),panel(0xff112138,Surface.EDGE,9),null));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(parent.getOrientation()==1?-1:-2,-2);lp.topMargin=dp(4);lp.bottomMargin=dp(4);parent.addView(b,lp);return b;}
  void btn(String s,Runnable r){button(body,s,r);}
  void link(String route){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(origin()+"/#"+route)));}
  void render(){
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(INK);setContentView(root);
   LinearLayout bar=new LinearLayout(this);bar.setPadding(dp(16),dp(6),dp(16),dp(6));bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);
-  TextView mark=type("YJ",18,INK,true);mark.setGravity(Gravity.CENTER);mark.setBackground(panel(CYAN,0,12));bar.addView(mark,new LinearLayout.LayoutParams(dp(40),dp(40)));
-  TextView brand=type("Engineering Studio",18,TEXT,true);brand.setPadding(dp(10),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-  connectionStatus=type(paired()?"Admin":"Connect",13,CYAN,true);connectionStatus.setGravity(Gravity.CENTER);connectionStatus.setPadding(dp(12),0,dp(12),0);connectionStatus.setBackground(panel(0xff1d302f,0xff34534d,18));connectionStatus.setOnClickListener(v->go("Connect"));connectionStatus.setContentDescription("Devices and sync");bar.addView(connectionStatus,new LinearLayout.LayoutParams(-2,dp(44)));
+  TextView mark=type("YJ",17,CYAN,true);mark.setGravity(Gravity.CENTER);mark.setBackground(panel(0xff102e45,CYAN,8));bar.addView(mark,new LinearLayout.LayoutParams(dp(40),dp(40)));
+  TextView brand=type("Yash Joshi",18,TEXT,true);brand.setPadding(dp(10),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+  connectionStatus=type(paired()?"Admin":"Connect",13,CYAN,true);connectionStatus.setGravity(Gravity.CENTER);connectionStatus.setPadding(dp(12),0,dp(12),0);connectionStatus.setBackground(panel(0xff102e45,0xff2a5677,18));Surface.press(connectionStatus);connectionStatus.setOnClickListener(v->go("Connect"));connectionStatus.setContentDescription("Devices and sync");bar.addView(connectionStatus,new LinearLayout.LayoutParams(-2,dp(44)));
   content=new LinearLayout(this);content.setOrientation(1);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);body=new LinearLayout(this);body.setOrientation(1);
-  if(screen.equals("Advanced")){content.addView(body,new LinearLayout.LayoutParams(-1,-1));}else{body.setPadding(dp(17),dp(12),dp(17),dp(22));scroll.addView(body);content.addView(scroll);}
+  if(screen.equals("Advanced")){content.addView(body,new LinearLayout.LayoutParams(-1,-1));}else{body.setPadding(dp(17),dp(12),dp(17),dp(22));scroll.addView(body);content.addView(scroll);Surface.revealOnScroll(scroll,body,dp(15));}
   switch(screen){case "Notes":notes();break;case "Projects":projects();break;case "Detail":detail();break;case "Library":shelf(null);break;case "Connect":connect();break;case "Advanced":advanced();break;case "More":case "Workspace":workspace();break;default:home();}
-  nav=new LinearLayout(this);nav.setPadding(dp(2),dp(5),dp(2),dp(4));nav.setBackgroundColor(0xff181e28);root.addView(nav);
-  for(String s:tabs){boolean active=s.equals(section());int color=active?CYAN:Surface.MUTED;LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);tab.setGravity(Gravity.CENTER);if(active)tab.setBackground(panel(0xff223238,0,13));tab.setOnClickListener(v->go(s.equals("Habits")?"Home":s));tab.setSelected(active);tab.setFocusable(true);tab.setContentDescription(s);tab.addView(new Surface.Icon(this,s,color),new LinearLayout.LayoutParams(dp(24),dp(24)));TextView name=type(s,11,color,active);name.setGravity(Gravity.CENTER);tab.addView(name);nav.addView(tab,new LinearLayout.LayoutParams(0,dp(53),1));}
+  nav=new LinearLayout(this);nav.setPadding(dp(2),dp(5),dp(2),dp(4));nav.setBackgroundColor(0xff0b1526);root.addView(nav);
+  for(String s:tabs){boolean active=s.equals(section());int color=active?CYAN:Surface.MUTED;LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);tab.setGravity(Gravity.CENTER);if(active)tab.setBackground(panel(0xff102e45,0,13));Surface.press(tab);tab.setOnClickListener(v->go(s.equals("Habits")?"Home":s));tab.setSelected(active);tab.setFocusable(true);tab.setContentDescription(s);tab.addView(new Surface.Icon(this,s,color),new LinearLayout.LayoutParams(dp(24),dp(24)));TextView name=type(s,11,color,active);name.setGravity(Gravity.CENTER);tab.addView(name);nav.addView(tab,new LinearLayout.LayoutParams(0,dp(53),1));}
  }
  void home(){
-  title("Habits");
+  label("DAILY TOOLS");title("Habits");
   LocalDate date=LocalDate.now();
-  label(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH)));
+
   if(!paired()){
    text("Connect your owner account to see your private habits and progress.",16,Surface.MUTED);
    btn("Connect Android",()->go("Connect"));
@@ -104,6 +104,10 @@ public final class Studio extends Activity {
   if(state==null){text(status.isEmpty()?"Loading habits…":status,16,Surface.MUTED);btn("Refresh",this::refresh);return;}
   JSONArray habits=arr(state.optJSONObject("tracker"),"habits");
   LinearLayout page=body;
+  LinearLayout overview=card(page);
+  overview.setBackground(panel(0xff0e2039,0xff2a4565,14));
+  Surface.Summary chart=new Surface.Summary(this,habits,date);
+  overview.addView(chart,new LinearLayout.LayoutParams(-1,dp(126)));
   for(String frequency:new String[]{"daily","weekly"}){
    String today=date.toString();
    String period=frequency.equals("weekly")?date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString():today;
@@ -117,7 +121,7 @@ public final class Studio extends Activity {
    }
    text((frequency.equals("weekly")?"This week":"Today")+"    "+done+" / "+total,19,TEXT);
    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-   bar.setMax(Math.max(total,1));bar.setProgress(done);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN));body.addView(bar);
+   bar.setMax(Math.max(total,1));bar.setProgress(done,android.animation.ValueAnimator.areAnimatorsEnabled());bar.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN));body.addView(bar);
    for(JSONObject h:list){
     boolean complete=h.optJSONObject("checks").has(period);
     String name=h.optString("name");
@@ -128,11 +132,16 @@ public final class Studio extends Activity {
      name+="  ·  "+count+(step==7?" wk":" day")+" streak";
     }
     final String identity=h.optString("id");
-    btn((complete?"✓   ":"○   ")+name,()->checkHabit(identity,period,today));
+    Button item=button(body,(complete?"✓   ":"○   ")+name,()->checkHabit(identity,period,today));
+    item.setTextColor(complete?CYAN:TEXT);
+    item.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4458e3ff),
+        panel(complete?0xff102e45:0xff101f34,complete?0xff2a5677:Surface.EDGE,9),null));
+    item.setContentDescription(name+(complete?", complete":", pending"));
    }
    body=page;
   }
-  btn("＋ Add or edit habits",()->openAdvanced("tools/today"));
+  Button add=button(body,"＋ Add or edit habits",()->openAdvanced("tools/today"));
+  add.setTextColor(INK);add.setBackground(panel(CYAN,0,9));add.setGravity(Gravity.CENTER);
   btn("Habit grid",()->openAdvanced("tools/grid"));btn("Progress and history",()->openAdvanced("tools/insights"));
   label("QUICK ACCESS");btn("Study Material",()->openAdvanced("tools/material"));btn("Software",()->openAdvanced("tools/software"));btn("Articles",()->openAdvanced("tools/articles"));
  }
@@ -181,7 +190,7 @@ public final class Studio extends Activity {
  }
  String advancedParent="Home",advancedRoute="";WebView web;PermissionRequest mediaRequest;ValueCallback<Uri[]> fileCallback;
  void openAdvanced(String route){if(origin().isEmpty()){go("Connect");return;}advancedParent=section();advancedRoute=route;go("Advanced");}
- void advanced(){web=new WebView(this);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/3");web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
+ void advanced(){web=new WebView(this);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/3.1"+(android.animation.ValueAnimator.areAnimatorsEnabled()?"":" StudioReducedMotion"));web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.setWebViewClient(new WebViewClient(){
   public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
    Uri uri=request.getUrl();
