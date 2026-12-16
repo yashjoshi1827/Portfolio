@@ -14,7 +14,9 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.117.3"
+    "@supabase/supabase-js": "2.117.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.624"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.9",

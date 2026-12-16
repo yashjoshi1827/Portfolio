@@ -1,21 +1,9 @@
-export const toolsMenu = [
-  ['today', 'dashboard', 'Daily dashboard'],
-  ['grid', 'grid', 'Habit grid'],
-  ['insights', 'insights', 'Insights'],
-  ['notebook', 'notebook', 'Notebook'],
-  ['settings', 'settings', 'Settings'],
+export const toolsMenu=[
+ ['today','Habits'],['grid','Habit grid'],['insights','Progress'],['projects','Projects'],
+ ['notes','Notes'],['material','Study Material'],['software','Software'],['articles','Articles']
 ];
-
-const historical = new Map([
-  ['habit-grid', 'grid'], ['motion-lab', 'motion'], ['quest-settings', 'settings'],
-  ...toolsMenu.map(([page]) => [page, page]),
-]);
-
-export function toolPage(path) {
-  if (path === 'tools') return 'today';
-  if (path.startsWith('tools/')) {
-    const page = path.slice(6);
-    return toolsMenu.some(([name]) => name === page) ? page : null;
-  }
-  return historical.get(path) || null;
+const old={'habit-grid':'grid','quest-settings':'settings',notebook:'notes','tools/notebook':'notes','tools/settings':'settings',tools:'today'};
+export function toolPage(path){
+ if(Object.hasOwn(old,path))return old[path];
+ return toolsMenu.find(([name])=>'tools/'+name===path||(['today','grid','insights'].includes(name)&&path===name))?.[0]||null;
 }

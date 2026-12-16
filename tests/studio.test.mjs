@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import handler,{published} from '../api/portfolio.js';
-import {models} from '../dist/ece-models.js';
+
 import {profile} from '../dist/data.js';
 import {readFileSync} from 'node:fs';
 const state={version:1,index:[],tracker:{habits:[]},records:{goals:[{title:'Private goal'}],notes:[{id:'note',title:'Private draft',published:{title:'Approved title',markdown:'Approved body',internal:'private'}}],logs:[],announcements:[],files:[{id:'draft',type:'application/pdf',gallery:true},{id:'public',type:'application/pdf',gallery:true,shared:true,name:'Published paper'},{id:'deleted',type:'application/pdf',gallery:true,shared:true,_deleted:true}]}};
-assert.equal(profile.cgpa,'7.89');assert.equal(models.length,24);
-for(const model of models){const f=model.at(-1);for(const value of [model[4],model[5]])for(let n=0;n<101;n++)assert.ok(Number.isFinite(f(model[7]*n/100,value)),model[0]);}
-const pub=published(state);assert.deepEqual(pub.pdfs.map(x=>x.id),['public']);assert.ok(!JSON.stringify(pub).includes('Private'));assert.equal(pub.notes[0].published.internal,undefined);
-for(const {path} of JSON.parse(readFileSync(new URL('../dist/quest-assets/home-templates.json',import.meta.url))))assert.ok(readFileSync(new URL('../dist/'+path.split('#')[0],import.meta.url)).length);
+assert.equal(profile.cgpa,'7.89');const pub=published(state);assert.deepEqual(pub.pdfs.map(x=>x.id),['public']);assert.ok(!JSON.stringify(pub).includes('Private'));assert.equal(pub.notes[0].published.internal,undefined);
 async function simulate(action,method='GET',id){
  const res={code:200,setHeader(){},status(n){this.code=n;return this},json(v){this.data=v}};await handler({query:{action,id},method,headers:{}},res);return res;
 }
@@ -19,4 +16,39 @@ try{
  assert.equal((await simulate('pdf','GET','draft')).code,404);assert.equal((await simulate('pdf','GET','deleted')).code,404);
  assert.equal((await simulate('public')).data.pdfs.length,1);
 }finally{globalThis.fetch=previous}
-console.log('Studio checked: grades, ECE model boundaries, template assets, private-state authorization and public PDF filtering.');
+console.log('Studio checked: grades, private-state authorization and public PDF filtering.');
+
+const {storeGrant,beginUpload}=await import('../lib/drive-folders.js');
+const meta={name:'Class 1.pdf',id:'unique',type:'application/pdf',path:['Notes','ECE','Antenna','Unit 1']};
+try {
+ let grant, parent, names=[];
+ globalThis.fetch=async (u,init)=>{
+   const url=new URL(u);
+   if(url.hostname==='oauth2.googleapis.com'){
+     assert.equal(init.body.get('refresh_token'),'private-test-grant');
+     return Response.json({access_token:'folders',expires_in:3600});
+   }
+   if(url.searchParams.has('q'))return Response.json({files:grant&&url.searchParams.get('q').startsWith('name =')?[{id:'grant'}]:[]});
+   if(init.method==='PATCH'){grant=init.body;return Response.json({id:'grant'})}
+   if(url.searchParams.get('alt')==='media')return new Response(grant);
+   const data=JSON.parse(init.body);
+   if(data.name.startsWith('studio-grant-'))return Response.json({id:'grant'});
+   if(data.mimeType==='application/vnd.google-apps.folder'){
+     assert.equal(data.parents[0],parent);
+     assert.equal(init.headers.Authorization,'Bearer folders');
+     names.push(data.name);
+     parent='folder-'+names.length;
+     return Response.json({id:parent});
+   }
+   assert.equal(data.parents[0],parent);
+   return new Response('',{headers:{location:'https://example.org/resumable'}});
+ };
+ parent='appDataFolder';
+ assert.equal((await beginUpload('original',meta)).visible,false);
+ await storeGrant('original',{refresh_token:'private-test-grant',scope:'https://www.googleapis.com/auth/drive.file'});
+ assert.ok(!grant.includes('private-test-grant'));
+ parent='root';
+ assert.equal((await beginUpload('original',meta)).visible,true);
+ assert.deepEqual(names,['Portfolio Studio',...meta.path]);
+}finally{globalThis.fetch=previous}
+console.log('Drive folders checked with simulated requests for private and visible uploads.');

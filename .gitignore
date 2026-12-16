@@ -25,3 +25,4 @@ android/**/build/
 *.jks
 *.keystore
 *.p12
+android/app/src/main/assets/desk/

@@ -1,3 +1,4 @@
+import {folderAccess,storeGrant,beginUpload} from '../lib/drive-folders.js';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -43,24 +44,32 @@ export default async function handler(req,res){
  try{
  if(method!=='GET'&&req.headers.origin&&req.headers.origin!==origin)throw fail(403,'Invalid origin.');
  if(action==='session'&&method==='GET')return res.json({admin,configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&config.GOOGLE_REFRESH_TOKEN)});
- if(action==='login'&&method==='GET'){
+ if((action==='login'||action==='folders')&&method==='GET'){
+  const folders=action==='folders';
+  if(folders&&!valid(cookies.admin,'admin'))throw fail(401,'Sign in on the website first.');
   if(!origin||!config.GOOGLE_CLIENT_ID)throw fail(503,'Configure owner sign-in on Vercel first.');
-  const state=sign('state',600000);res.setHeader('Set-Cookie',cookie('oauth',state,600));
-  return res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email',state,login_hint:owner,prompt:'select_account'}));
+  const state=sign(folders?'folders':'state',600000);res.setHeader('Set-Cookie',cookie('oauth',state,600));
+  return res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:folders?'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata':'openid email',state,login_hint:owner,prompt:folders?'consent':'select_account',...(folders?{access_type:'offline'}:{})}));
  }
  if(action==='callback'&&method==='GET'){
-  if(!valid(req.query.state,'state')||cookies.oauth!==req.query.state)throw fail(403,'Sign-in expired. Try again.');
+  const folders=valid(req.query.state,'folders')&&valid(cookies.admin,'admin');
+  if((!folders&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)throw fail(403,'Sign-in expired. Try again.');
   const data=await jsonResponse(await fetch(authURL,{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',code:req.query.code||'',client_id:config.GOOGLE_CLIENT_ID,client_secret:config.GOOGLE_CLIENT_SECRET,redirect_uri:callback})}));
   const who=await jsonResponse(await fetch(google+'/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+data.access_token}}));
   if(who.email!==owner||!who.verified_email)throw fail(403,'This Google account has viewer access only.');
-  res.setHeader('Set-Cookie',[cookie('oauth','',0),cookie('admin',sign('admin',43200000),43200)]);return res.redirect(302,origin+'/#workspace');
+  if(folders){
+   await storeGrant(await token(),data);
+   res.setHeader('Set-Cookie',cookie('oauth','',0));
+   return res.redirect(302,origin+'/#workspace/settings?organized=1');
+  }
+  res.setHeader('Set-Cookie',[cookie('oauth','',0),cookie('admin',sign('admin',43200000),43200)]);return res.redirect(302,origin+'/#tools/today');
  }
  if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',cookie('admin','',0));return res.json({ok:true})}
  const publicGet=method==='GET'&&['public','pdf'].includes(action);
  if(!publicGet&&!admin)throw fail(401,'Sign in as the owner.');
  if(action==='mobile'&&method==='GET'){
   const key=(req.headers.authorization||'').replace(/^Bearer /,'');if(!valid(key,'phone'))throw fail(401,'Pair this device first.');
-  const route=['tools/today','tools/motion','tools/notebook','workspace/files'].includes(req.query.route)?req.query.route:'workspace';
+  const route=['tools/today','tools/notebook','workspace/files'].includes(req.query.route)?req.query.route:'workspace';
   const age=Math.min(3600,Math.floor((Number(key.split('.')[1])-Date.now())/1000));res.setHeader('Set-Cookie',cookie('admin',sign('companion',age*1000),age));return res.redirect(302,origin+'/#'+route);
  }
  if(action==='pair'&&method==='POST'&&valid(cookies.admin,'admin'))return res.json({token:sign('phone',43200000)});
@@ -78,15 +87,13 @@ export default async function handler(req,res){
   if(r.status===412)throw fail(409,'Another device saved changes. Export your local edits before loading the latest version.');
   const savedRevision=(await jsonResponse(r)).etag;return res.json({revision:savedRevision});
  }
- if(action==='upload'&&method==='POST'){
-  const r=await fetch(google+'/upload/drive/v3/files?uploadType=resumable&fields=id',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Upload-Content-Type':'application/octet-stream',...(req.headers.origin?{Origin:origin}:{})},body:JSON.stringify({name:'portfolio-attachment-'+randomBytes(12).toString('hex'),parents:['appDataFolder']})});
-  if(!r.ok)throw fail(502,'Could not start the Drive upload.');return res.json({url:r.headers.get('location')});
- }
+ if(action==='folders-status'&&method==='GET')return res.json({connected:Boolean(await folderAccess(access))});
+ if(action==='upload'&&method==='POST')return res.json(await beginUpload(access,req.body||{},req.headers.origin?origin:null));
  if(['pdf','attachment'].includes(action)&&method==='GET'){
   const {state}=await latest(),key=String(req.query.id||'');
   if(action==='pdf'&&!published(state).pdfs.some(x=>x.id===key))throw fail(404,'PDF unavailable.');
   const match=state.index.find(x=>x.id===key);if(!match)throw fail(404,'File unavailable.');
-  const r=await fetch(drive+encodeURIComponent(match.fileId)+'?alt=media',{headers});if(!r.ok)throw fail(502,'Attachment unavailable.');
+  const r=await fetch(drive+encodeURIComponent(match.fileId)+'?alt=media',{headers:match.visible?{Authorization:'Bearer '+await folderAccess(access)}:headers});if(!r.ok)throw fail(502,'Attachment unavailable.');
   res.setHeader('Content-Type',action==='pdf'?'application/pdf':'application/octet-stream');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");return await pipeline(Readable.fromWeb(r.body),res);
  }
  throw fail(404,'Unknown operation.');

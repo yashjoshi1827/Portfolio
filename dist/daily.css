@@ -1,0 +1,113 @@
+@font-face{font-family:Desk;src:url('./quest-assets/dm-sans.woff2') format('woff2');font-display:swap}
+:root{color-scheme:dark;--desk:#121522;--paper:#1a1f2e;--edge:#32394a;--sub:#aab4ca;--mint:#92e3ce}
+html body{margin:0;background:var(--desk);font-family:Desk,system-ui,sans-serif;color:#eef1f7}
+body:before,body:after,.technical-counter,.hero-kicker{display:none!important}
+body .container{max-width:1150px}
+body .topbar{background:#121522f5;border-bottom:1px solid var(--edge);box-shadow:none}
+body .nav{gap:16px;min-height:66px}
+body .navlinks{gap:17px}
+body .navlinks a{font-size:14px;white-space:nowrap}
+body .brand{font-weight:650;gap:10px;white-space:nowrap}
+body .monogram{background:var(--mint);color:#102921;border:0;box-shadow:none;font:700 16px Desk}
+body .panel,body .record,body .project-card,body .skill-grid article{background:var(--paper);border:1px solid var(--edge);box-shadow:none;border-radius:16px}
+body .section{padding-block:42px}
+body .section h2,body .page-heading h1,body .skill-deck h2{font-size:clamp(25px,3vw,36px);line-height:1.15}
+body .button.primary,.daily button.primary{background:var(--mint);color:#102d26;border:0;box-shadow:none}
+body .intro{padding:58px 0 32px;max-width:700px}
+.intro h1{font-size:clamp(40px,6vw,68px);margin:16px 0}
+.intro p{line-height:1.65;color:var(--sub)}
+body .daily{max-width:1010px;padding-bottom:64px}
+.daily h1,.daily h2{margin:0;letter-spacing:-.035em;font-weight:650}
+.daily h1{font-size:clamp(29px,4vw,42px);line-height:1.25}
+.daily h2{font-size:21px}
+.daily p,.daily small,.sync-line{font-size:14px;line-height:1.55;color:var(--sub)}
+.daily small{display:block;font-size:13px}
+.daily a,.quick a{color:var(--mint);text-decoration:none}
+.daily button,#reader button,.daily-form button{padding:10px 14px;border-radius:10px;background:#262e3f;border:1px solid var(--edge);color:#e9edf6;cursor:pointer;font:600 14px Desk;line-height:1.3}
+.daily button:hover,.daily .selected,.quick a:hover,.daily button:focus-visible{background:#273e40;color:var(--mint);border-color:#45675f}
+.daily button:disabled{opacity:.65;cursor:default}
+.daily-nav,.subgroups,.quick-actions,.sync-line,.d-head,.entry,.entry>div:last-child,.quick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.daily-nav{padding:22px 0 12px;gap:5px}
+.daily-nav a,.subgroups a,.folders aside a{font-size:14px;padding:10px 13px;white-space:nowrap;color:#cbd1df;border-radius:10px}
+.daily-nav a:hover,.folders a:hover{color:white}
+.sync-line,.d-head,.entry{justify-content:space-between}
+.sync-line{font-size:12px;margin-bottom:26px}
+.d-head{margin-bottom:16px}
+.d-block,.d-overview,.quick a{border-radius:18px;border:1px solid var(--edge);background:var(--paper);padding:22px;margin:0 0 16px}
+.d-overview{display:grid;grid-template-columns:100px 1fr 1.1fr;align-items:center;gap:24px}
+.d-overview p{margin:6px 0 10px}
+.d-overview a{font-size:14px}
+.d-ring{display:grid;place-items:center;border-radius:50%;width:100px;aspect-ratio:1;background:conic-gradient(var(--mint) var(--progress),#30374a 0)}
+.d-ring strong{display:grid;place-items:center;border-radius:50%;background:var(--paper);width:82%;height:82%;font-size:21px}
+.weekbars{display:flex;gap:10px;justify-content:space-around;font-size:12px;color:var(--sub);text-align:center}
+.weekbars>div{flex:1;min-width:0}
+.weekbars>div>div{height:56px;background:#2a3143;position:relative;border-radius:5px;overflow:hidden;margin:6px auto;width:60%}
+.weekbars.large>div>div{height:124px}
+.weekbars i{position:absolute;bottom:0;left:0;right:0;background:#b9acf4;border-radius:5px}
+.habit{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--edge)}
+.habit>div,.entry>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.habit strong,.entry strong{font-size:16px;font-weight:600}
+.habit strong a{color:#edf0f8}
+.daily .cell{display:inline-grid;place-items:center;width:31px;height:31px;padding:0;border-radius:9px;border:1px solid #4d5972}
+.daily .cell[aria-pressed=true]{background:var(--mint);color:#142827;border-color:var(--mint)}
+.daily .habit [data-edit]{background:none;border:0;color:var(--sub);padding:10px}
+.run{font-size:12px;color:#ffd09d}
+.quick{margin:14px 0 26px}
+.quick a{flex:1;white-space:nowrap;padding:14px 18px;font-weight:600;margin:0;font-size:15px;border-radius:12px}
+.table-scroll{overflow:auto}
+.daily table{width:100%;margin-top:12px;border-collapse:collapse}
+.daily th,.daily td{font-size:13px;padding:10px 6px;text-align:center;border-bottom:1px solid var(--edge);white-space:nowrap}
+.daily th:first-child{position:sticky;left:0;background:var(--paper);text-align:left;max-width:190px;min-width:105px;white-space:normal;overflow-wrap:anywhere;z-index:1}
+.track{height:7px;background:#333b50;border-radius:5px;margin:10px 0;overflow:hidden}
+.track i{display:block;height:100%;background:var(--mint);border-radius:5px}
+.history{margin:22px 0}
+.history .d-head{margin-bottom:0}
+.folders{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+.folders.single{grid-template-columns:1fr}
+.folders aside{display:flex;flex-direction:column;gap:6px}
+.folders aside a,.subgroups a{white-space:normal;overflow-wrap:anywhere}
+.folders aside h2{padding:10px;font-size:15px;color:var(--sub)}
+.subgroups,.quick-actions,.entry{margin:15px 0}
+.entry{padding-top:14px;border-top:1px solid var(--edge)}
+.entry button{padding:8px 10px}
+.daily-form label{display:grid;gap:7px;margin-bottom:16px}
+.daily-form input:not([type=checkbox]),.daily-form select,.daily-form textarea{width:100%;padding:12px;background:var(--desk);color:white;border:1px solid #49536a;border-radius:10px}
+.daily-form .d-check{display:flex;align-items:center}
+.daily-form input[type=checkbox]{width:19px;height:19px;accent-color:var(--mint)}
+.daily-form [role=alert]{color:#ffad9f}
+.daily-form [hidden]{display:none}
+#reader .d-head{position:sticky;top:0;background:var(--paper);padding:10px}
+.android-shell body .topbar:has(.navlinks){display:none}
+@media(max-width:950px){
+ body .topbar .nav{display:flex;flex-wrap:wrap;height:auto;justify-content:space-between;padding-block:12px;gap:10px}
+ body .topbar .navlinks{width:100%;display:flex;order:3;overflow:auto;flex-wrap:nowrap;padding-bottom:4px}
+ .d-overview{grid-template-columns:86px 1fr;gap:14px}
+ .d-ring{width:84px}
+ .weekbars{grid-column:1/-1;gap:4px}
+ .folders{display:block}.folders aside{flex-direction:row;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+ .d-block,.d-overview{padding:16px}
+}
+@media(max-width:600px){
+ .daily-nav{flex-wrap:nowrap;overflow:auto}
+ .daily-nav a{padding-inline:11px}
+ .habit{gap:9px;flex-wrap:wrap}.habit .run{font-size:11px;max-width:56px}
+ .daily .entry{display:grid}.daily .entry>div{gap:5px}
+ .weekbars.large{font-size:10px}
+ .daily .d-head{gap:7px}
+ .daily button{padding:10px;font-size:13px}
+ .daily .d-head b{font-size:13px}
+ .daily .d-head h1{font-size:29px}
+}
+
+body .topbar .brand .monogram{font:700 16px Desk;color:#12242b}
+body .navlinks:empty,#toast:empty{display:none}
+#toast:not(.show){visibility:hidden}
+.daily-nav{position:relative}
+.daily-nav a{flex:none}
+.daily .d-head b{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .daily th,.daily td{padding:9px 2px}
+ .daily th:first-child{min-width:76px;font-size:12px}
+ .daily table .cell{width:26px;height:28px}
+ .daily .table-scroll{margin-inline:-8px}
+}
