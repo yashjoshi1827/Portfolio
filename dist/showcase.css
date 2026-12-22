@@ -116,3 +116,45 @@
 .home-settings li label{display:flex;align-items:center}
 .home-settings label input[type=checkbox]{width:19px;height:19px;accent-color:var(--cyan)}
 .home-settings li button{min-height:42px;padding-inline:12px}
+
+.brand-watermark {
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ gap:0.85rem;
+ padding:0.55rem 1rem;
+ background:var(--surface);
+ color:var(--muted);
+ font:500 .875rem/1.35 var(--code-font);
+ letter-spacing:.045em;
+ overflow-wrap:anywhere;
+ text-align:center;
+}
+.brand-watermark::before,.brand-watermark::after {
+ content:"";
+ width:2.8rem;
+ height:1px;
+ background:var(--accent-line);
+}
+.share-panel,.register,.note-library .panel {margin-block:1.25rem}
+.share-panel h2,.register h2,.note-library h2 {margin:.5rem 0;font-size:clamp(1.45rem,2.6vw,2rem)}
+.share-panel [role=status],.review-row p,.register [role=alert] {color:var(--muted);font-size:.94rem;margin:.55rem 0 0}
+.share-panel label,.access-form {display:grid;gap:.8rem}
+.share-panel input {font:inherit;color:var(--ink);background:var(--control);padding:.75rem;border-radius:10px;border:1px solid var(--line);width:100%;min-width:0}
+#viewerResult:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:end;margin-top:1rem}
+.register,.register .table-scroll,.review-row>div {min-width:0;overflow-wrap:anywhere}
+.register table {width:100%;min-width:38rem;font-size:.94rem}
+.register .table-scroll {overflow-x:auto}
+.register th,.register td {text-align:left;padding:.75rem .5rem;border-bottom:1px solid var(--line)}
+.register h3 {margin:1.5rem 0 .6rem}
+.register .actions,.review-row .actions {margin:0;flex-wrap:wrap}
+.review-row {display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:1rem 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.review-text {white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.note-status {color:var(--cyan);text-transform:capitalize}
+.note-library {padding-bottom:3rem}
+@media (max-width:680px){
+ #viewerResult:not([hidden]) {grid-template-columns:minmax(0,1fr)}
+ .review-row .actions {width:100%}
+ .nav .brand b {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:32vw}
+ .register {padding-inline:1rem}
+}

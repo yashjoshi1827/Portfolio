@@ -188,7 +188,7 @@ function editGroup(ctx,s,id,page){
  const body='<label>'+label+' name<input name="name" required maxlength="100" value="'+esc(current.name)+'"></label>'+
  (kind==='Notes'&&!parent?'<label>Domain<input name="domain" maxlength="80" required value="'+esc(current.domain)+'"></label>':'')+
  (parent?'<label>Move to '+parentLabel[kind].toLowerCase()+'<select name="parent">'+groups(s).filter(row=>row.kind===kind&&!row.parent).map(row=>option(row.id,[row.domain,row.name].filter(Boolean).join(' / '))).join('')+'</select></label>':'')+
- (project?'<label>Project summary<textarea name="summary" maxlength="650" rows="4">'+esc(current.summary??original?.summary)+'</textarea></label><label class="d-check"><input type="checkbox" name="listed" '+((current.listed??isBuiltIn(id))?'checked':'')+'> Show name and summary on public portfolio</label><small>Files and journal entries have their own publishing controls.</small>':'')+
+ (project?'<label>Project summary<textarea name="summary" maxlength="650" rows="4">'+esc(current.summary??original?.summary)+'</textarea></label><label class="d-check"><input type="checkbox" name="listed" '+((current.listed??(!s.personal&&isBuiltIn(id)))?'checked':'')+'> Show name and summary in viewer mode</label><small>Files and journal entries have their own publishing controls.</small>':'')+
  '<p>Your uploads, journals and habits stay linked. Drive updates folder paths after sync.</p>'+
  (project?'<button type="button" data-discontinue>Delete project</button>':'');
  const form=showForm(ctx,'Edit '+label.toLowerCase(),body,'Save changes',async d=>{
@@ -221,16 +221,18 @@ function library(ctx,s,page,id){
  const done=final&&entries.filter(f=>!f.final).every(f=>final.inputs?.includes(f.id));
  const controls=ready?'<div class="quick-actions"><button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>'+
  (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+
- (kind==='Projects'&&current&&!current.parent?'<a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
- const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button>'+orderedList(top,anchor)+archive+'</aside>';
+ (kind==='Projects'&&current&&!current.parent?'<button data-modify="'+esc(id)+'">'+((current.listed??(!s.personal&&isBuiltIn(id)))?'Shown in viewer · Edit':'Private · Edit sharing')+'</button><a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
+ const registerRow=ctx.owner&&kind==='Projects'&&!top.some(g=>g.name.trim().toLowerCase()==='personal workspace webapp')?
+  '<a href="#workspace/register">Personal Workspace WEBAPP<small>Owner only · Requests &amp; users</small></a>':'';
+ const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button>'+registerRow+orderedList(top,anchor)+archive+'</aside>';
  return title(kind,kind==='Articles'?'<a href="#workspace/articles">Reading shelf '+icon('arrow',15)+'</a>':'','Workspace')+
- '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
+ '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(kind==='Projects'&&ctx.owner&&current?.name.trim().toLowerCase()==='personal workspace webapp'?ctx.registerPanel():'')+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
  (folder&&childLabel[kind]?'<div class="subgroups">'+'<button data-child-new>＋ New '+childLabel[kind].toLowerCase()+'</button>'+orderedList(children,anchor)+'</div>':'')+
  (kind==='Notes'?'<p>Save dated entries or add older material without a date. Complete the unit to combine the originals into one PDF.</p>':'')+
  (!ready?'<p>Choose or create a '+(folder?childLabel[kind]:parentLabel[kind]).toLowerCase()+' to view its files.</p>':'')+controls+
  linked.map(h=>'<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join('')+
  (ready&&!entries.length?'<p>No files here yet.</p>':'')+
- entries.map(f=>'<div class="entry"><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.final?'Compiled PDF':f.noteDate?stamp(f.noteDate):f.undated?'Undated':new Date(f.created).toLocaleDateString('en-GB'))+'</small></div><div>'+(f.type==='application/pdf'||f.type.startsWith('video/')||f.type.startsWith('image/')||f.type==='text/plain'||f.url?'<button data-open="'+esc(f.id)+'">Open</button>':'')+'<button data-action="download-file" data-id="'+esc(f.id)+'">Save ↓</button>'+(kind==='Articles'&&f.type==='application/pdf'?'<button data-action="studio-share" data-id="'+esc(f.id)+'">'+(f.shared?'Make private':'Publish')+'</button>':'')+'<button data-action="delete-file" data-id="'+esc(f.id)+'">Delete</button></div></div>').join('')+
+ entries.map(f=>'<div class="entry"><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.final?'Compiled PDF':f.noteDate?stamp(f.noteDate):f.undated?'Undated':new Date(f.created).toLocaleDateString('en-GB'))+'</small></div><div>'+(f.type==='application/pdf'||f.type.startsWith('video/')||f.type.startsWith('image/')||f.type==='text/plain'||f.url?'<button data-open="'+esc(f.id)+'">Open</button>':'')+'<button data-action="download-file" data-id="'+esc(f.id)+'">Save ↓</button>'+(kind==='Notes'?ctx.noteButtons(f):'')+(kind==='Articles'&&f.type==='application/pdf'?'<button data-action="studio-share" data-id="'+esc(f.id)+'">'+(f.shared?'Make private':'Publish')+'</button>':'')+'<button data-action="delete-file" data-id="'+esc(f.id)+'">Delete</button></div></div>').join('')+
  (kind==='Notes'?'<a class="text-link" href="#workspace/writing">Open writing notebook '+icon('arrow',15)+'</a>':'')+'</section></div>';
 }
 function upload(ctx,kind,id){
@@ -309,9 +311,15 @@ export async function mountDaily(ctx,page){
    if(d.move){offset=Math.min(0,offset+Number(d.move));return ctx.render()}
    if('group'in d||'childNew'in d){
     const child='childNew'in d;
-    return showForm(ctx,'New '+(child?childLabel[kind]:parentLabel[kind]).toLowerCase(),field('name',child?childLabel[kind]:parentLabel[kind])+(kind==='Notes'&&!child?field('domain','Domain'):''),'Create',async values=>{
+    return showForm(ctx,'New '+(child?childLabel[kind]:parentLabel[kind]).toLowerCase(),field('name',child?childLabel[kind]:parentLabel[kind])+(kind==='Notes'&&!child?field('domain','Domain'):'')+
+     (kind==='Projects'?'<label>Project summary<textarea name="summary" maxlength="650" rows="4"></textarea></label><label class="d-check"><input type="checkbox" name="listed"> Show this project in viewer mode</label>':''),'Create',async values=>{
      let target;
-     await transact(t=>{target=resolve(t,kind,child?{parent:groups(t).find(g=>g.id===id)?.parent||id,child:'new',childName:values.name}:{parent:'new',parentName:values.name,domain:values.domain})});
+     await transact(t=>{target=resolve(t,kind,child?{parent:groups(t).find(g=>g.id===id)?.parent||id,child:'new',childName:values.name}:{parent:'new',parentName:values.name,domain:values.domain});
+      if(kind==='Projects'){
+       if(s.groups.some(g=>g.id===target)||isBuiltIn(target))throw Error('That project already exists. Open it to edit sharing.');
+       changeGroup(t,target,{listed:!!values.listed,summary:values.summary.trim()});
+      }
+     });
      location.hash=href(page,target);
     });
    }

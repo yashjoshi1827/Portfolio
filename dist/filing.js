@@ -1,13 +1,13 @@
 import {projects} from './data.js';
 const builtins=projects.map(p=>({id:p.id,name:p.name,kind:'Projects',parent:'',domain:''}));
 export function groups(tracker,includeRemoved=false){
- const entries=new Map(builtins.map(p=>[p.id,p]));
+ const entries=new Map(tracker?.personal?[]:builtins.map(p=>[p.id,p]));
  for(const group of tracker?.groups||[])entries.set(group.id,group);
  return [...entries.values()].filter(x=>includeRemoved||!x.removed).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
 }
 export function publicProjects(tracker){
- return groups(tracker).filter(g=>g.kind==='Projects'&&!g.parent&&(g.listed===true||g.listed!==false&&isBuiltIn(g.id)))
-  .map(g=>({id:g.id,name:g.name,summary:g.summary||projects.find(p=>p.id===g.id)?.summary||''}));
+ return groups(tracker).filter(g=>g.kind==='Projects'&&!g.parent&&(g.listed===true||!tracker?.personal&&g.listed!==false&&isBuiltIn(g.id)))
+  .map(g=>({id:g.id,name:g.name,summary:g.summary??(tracker?.personal?'':projects.find(p=>p.id===g.id)?.summary??'')}));
 }
 export const isBuiltIn=id=>builtins.some(p=>p.id===id);
 export function setGroup(s,group){

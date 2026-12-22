@@ -56,15 +56,27 @@ export function validate(s) {
    ...(Number.isSafeInteger(g.rank)&&g.rank>=0?{rank:g.rank}:{}),...(g.removed===true?{removed:true}:{}),
    ...(typeof g.listed==='boolean'?{listed:g.listed}:{}),...(typeof g.summary==='string'?{summary:g.summary.slice(0,650)}:{})};
  });
- return normalize({groups,...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
+ return normalize({groups,...(s.personal?{personal:true}:{}),...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
   if(!h||typeof h.id!=='string'||!/^[\w-]{1,90}$/.test(h.id)||ids.has(h.id)||typeof h.name!=='string'||!h.name.trim()||h.name.length>80||!categories.concat(['Learning','Wellbeing','Personal']).includes(h.category)||!periods.concat('monthly').includes(h.freq)||!validDate(h.start)||!(h.archived===''||validDate(h.archived)&&h.archived>=h.start)||!h.checks||typeof h.checks!=='object'||Array.isArray(h.checks))bad();
   if(h.target!=null&&(!Number.isInteger(h.target)||h.target<1||h.target>31||h.freq!=='daily'))bad();
   ids.add(h.id);for(const [p,v] of Object.entries(h.checks))if(!validDate(v)||v<h.start||(h.archived&&v>=h.archived)||p!==start(h.freq,v))bad();
   return {...(typeof h.link==='string'?{link:h.link}:{}),...(h.streak?{streak:true}:{}),...(validDate(h.stopped)?{stopped:h.stopped}:{}),id:h.id,name:h.name.trim(),category:h.category,freq:h.freq,start:h.start,archived:h.archived,checks:{...h.checks},...(h.target?{target:h.target}:{})};
  })});
 }
-let opened;
+let opened,personalDiary;
+export function usePersonalDiary(){
+ personalDiary={version:1,personal:true,profile:{},groups:[],habits:[]};
+}
 export async function transact(change){
+ if(personalDiary){
+  if(change){
+   const next=structuredClone(personalDiary);
+   change(next);
+   personalDiary=next;
+   document.dispatchEvent(new Event('tracker-saved'));
+  }
+  return structuredClone(personalDiary);
+ }
  if(!opened)opened=new Promise((resolve,reject)=>{const r=indexedDB.open('signal-quest-desk',1);r.onupgradeneeded=()=>r.result.createObjectStore('local');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)}).catch(e=>{opened=null;throw e});
  const db=await opened;
  return new Promise((resolve,reject)=>{const t=db.transaction('local','readwrite'),os=t.objectStore('local'),get=os.get('diary');let data,error;

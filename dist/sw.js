@@ -1,7 +1,7 @@
-const CACHE='yash-review-daily-34';
+const CACHE='yash-review-workspace-35';
 const ASSETS=[
  "./",
- "./app.js","./presentation.js","./showcase.css",
+ "./app.js","./workspace-sharing.js","./presentation.js","./showcase.css",
  "./layout.css","./appearance.css","./theme.js","./scan.js",
  "./cloud-config.js",
  "./cloud.js",
@@ -38,4 +38,4 @@ const ASSETS=[
 ];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('yash-review-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!ASSETS.some(p=>new URL(p,self.location).pathname===u.pathname))return;e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type!=='opaqueredirect'){const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return r;}).catch(()=>caches.match(e.request)));});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.search||e.request.method!=='GET'||u.origin!==self.location.origin||!ASSETS.some(p=>new URL(p,self.location).pathname===u.pathname))return;e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type!=='opaqueredirect'){const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return r;}).catch(()=>caches.match(e.request)));});

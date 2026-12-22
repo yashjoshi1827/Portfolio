@@ -17,11 +17,14 @@ export function safeType(file){
 export function removedProjects(state){
  return new Set((state.tracker?.groups||[]).filter(g=>g.kind==='Projects'&&g.removed).map(g=>g.id));
 }
+export function uploadedNote(f){
+ return f.kind==='Notes'||f.category==='Notes'||f.category==='Engineering notes';
+}
 export function publicGallery(state){
  const hidden=removedProjects(state);
  const ids=new Set((state.index||[]).map(x=>x.id));
  const text=(s,n)=>typeof s==='string'?s.slice(0,n):'';
- return (state.records?.files||[]).filter(f=>!f._deleted&&!hidden.has(f.project||f.link)&&f.shared===true&&ids.has(f.id)&&safeType(f)).map(f=>({
+ return (state.records?.files||[]).filter(f=>!f._deleted&&!uploadedNote(f)&&!hidden.has(f.project||f.link)&&f.shared===true&&ids.has(f.id)&&safeType(f)).map(f=>({
   id:f.id,name:text(f.name,180),type:safeType(f),created:text(f.created,35),collection:text(f.collection,80)||'General',caption:text(f.caption,350)
  })).sort((a,b)=>b.created.localeCompare(a.created));
 }
