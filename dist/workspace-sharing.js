@@ -60,7 +60,8 @@ export function requestPage(session){
   connect:'Your account is approved. Connect the same Google account to save your projects, notes and files in your Drive.'
  };
  const action=session.status==='pending'?'<a class="button" href="/api/portfolio?action=login">Verify again</a>':
-  session.status==='connect'?'<a class="button primary" href="/api/portfolio?action=member-drive">Connect Google Drive</a>':
+  session.status==='connect'?'<a class="button primary" href="/api/portfolio?action=member-drive">Connect Google Drive</a>'+
+   '<details class="consent-help"><summary>Google shows “Access blocked”?</summary><p>If Google says the app is being tested, ask the owner to add '+esc(session.email)+' to Google’s test users. Then retry here with that account. Your workspace approval stays in place.</p></details>':
   '<form class="identity access-form" id="requestForm"><label>Real name<input name="realName" autocomplete="name" maxlength="100" required></label><label>Display name<input name="name" maxlength="65" required></label><button class="button primary">Send request</button><p role="alert"></p></form>';
  return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button></section></main>';
 }
@@ -106,6 +107,29 @@ export function bindShare(){
   catch{input.select();status.textContent='Copy the selected link.'}
  };
 }
+function senderPanel(gmail){
+ const notices={
+  timeout:'The connection expired or the owner session changed. Start again here.',
+  cancelled:'Google did not grant access. If the Gmail project is in Testing, add the owner as a test user.',
+  client:'Check the Gmail client ID and secret in Vercel.',
+  identity:'Google could not verify the sender. Try connecting again.',
+  permission:'Grant permission to send email and try again.',
+  owner:'Use the same Google account as the site owner.',
+  reconnect:'Reconnect Gmail and confirm the callback address in Google Cloud.',
+  unavailable:'Gmail could not be connected. Check the owner Drive connection and try again.'
+ };
+ const code=new URLSearchParams(location.hash.split('?')[1]).get('gmail');
+ const error=Object.hasOwn(notices,code)?notices[code]:'';
+ const setup=!gmail.configured?'<p>Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel and redeploy. Use a separate Google Cloud project for the sender.</p>':'';
+ const connect=gmail.configured?'<button class="button small primary" data-gmail="connect">'+(gmail.connected?'Reconnect Gmail':'Connect Gmail')+'</button>':'';
+ const remove=gmail.stored?'<button class="button small" data-gmail="disconnect">Disconnect</button>':'';
+ return '<section class="gmail-box"><div class="eyebrow">Payment emails</div><h3>'+esc(gmail.sender)+'</h3>'+
+  '<p>'+(gmail.connected?'Gmail connected. Confirm each request before sending.':'Connect your Gmail account to send payment requests. Only the owner can do this.')+'</p>'+
+  setup+(error?'<p role="status" class="warning">'+esc(error)+'</p>':'')+'<div class="actions">'+connect+remove+'</div>'+
+  '<details class="consent-help"><summary>Google setup and blocked sign-ins</summary>'+
+  '<p>For payment emails, enable the Gmail API in the sender project. Set this web client redirect address exactly.</p><code>'+esc(location.origin)+'/api/portfolio?action=gmail-callback</code>'+
+  '<p>For a member blocked by Google’s testing screen, choose the original sign-in and Drive project under <a class="text-link" href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">Google Auth Platform → Audience</a>. Add their Google email under Test users or publish the app when ready. This is separate from approving them here.</p></details></section>';
+}
 export function registerPanel(){
  return '<section class="register panel"><div class="eyebrow">Personal Workspace WEBAPP · Owner only</div><h2>Members &amp; note requests</h2><div id="ownerRegister" aria-live="polite">Loading the register…</div></section>';
 }
@@ -113,7 +137,7 @@ export async function bindRegister(modal){
  const host=document.querySelector('#ownerRegister');
  if(!host)return;
  try{
-  const {users,reviews,mailEnabled}=await call('register');
+  const {users,reviews,gmail}=await call('register');
   const controls=(kind,i)=>['approved','declined'].map(d=>'<button class="button small '+(d==='approved'?'primary':'quiet')+'" data-review="'+kind+'" data-index="'+i+'" data-choice="'+d+'">'+(d==='approved'?'Approve':'Decline')+'</button>').join('');
   const rows=users.map((u,i)=>{
    const button=(op,label)=>'<button class="button small" data-manage="'+op+'" data-index="'+i+'">'+label+'</button>';
@@ -125,7 +149,7 @@ export async function bindRegister(modal){
     button('delete',u.status==='deleting'?'Retry deletion':'Delete');
    return '<article class="member-line"><div><strong>'+esc(u.realName)+'</strong> <span class="note-status">'+esc(u.status)+'</span>'+
     '<p>'+esc(u.email)+' · Display name '+esc(u.name)+'</p>'+
-    (u.payment?'<small>Last request accepted by Resend · ₹'+esc(u.payment.amount)+' · Due '+esc(u.payment.due)+' · '+esc(time(u.payment.at))+'</small>':'')+
+    (u.payment?'<small>Last payment email accepted · ₹'+esc(u.payment.amount)+' · Due '+esc(u.payment.due)+' · '+esc(time(u.payment.at))+'</small>':'')+
     '</div><div class="actions">'+actions+'</div></article>';
   });
   const notes=reviews.map((r,i)=>{
@@ -134,7 +158,7 @@ export async function bindRegister(modal){
    const open=r.kind==='writing'?'<button class="button small" data-read="'+i+'">Read</button>':'<a class="button small" target="_blank" rel="noopener noreferrer" href="/api/portfolio?'+esc(params)+'">Review file ↗</a>';
    return '<div class="review-row"><div><strong>'+esc(r.title)+'</strong><p>'+esc(applicant?.name)+' · '+esc(applicant?.email)+'</p></div><div class="actions">'+open+controls('note',i)+'</div></div>';
   });
-  host.innerHTML='<h3>Notes awaiting review ('+notes.length+')</h3>'+notes.join('')+'<h3>Registered users ('+rows.length+')</h3>'+
+  host.innerHTML=senderPanel(gmail)+'<h3>Notes awaiting review ('+notes.length+')</h3>'+notes.join('')+'<h3>Registered users ('+rows.length+')</h3>'+
    (rows.length?rows.join(''):'<p>New account requests will appear here.</p>')+'<p role="alert"></p>';
   host.onclick=async e=>{
    const button=e.target.closest('button');
@@ -142,9 +166,20 @@ export async function bindRegister(modal){
    button.disabled=true;
    try{
     const d=button.dataset;
+    if(d.gmail==='connect'){
+     await flushWorkspace();
+     const {url}=await call('gmail-connect','POST');
+     location.assign(url);
+     return;
+    }
+    if(d.gmail==='disconnect'){
+     if(!confirm('Remove the saved Gmail connection from this workspace? You can also revoke permission in your Google account.'))return;
+     await call('gmail-disconnect','POST');
+     return await bindRegister(modal);
+    }
     if(d.manage){
      const u=users[Number(d.index)],op=d.manage;
-     if(op==='payment')return paymentForm(modal,u,mailEnabled);
+     if(op==='payment')return paymentForm(modal,u,gmail);
      const explain={
       delete:'Delete the login, Drive connection, register entry and note approvals? The member keeps their own Drive files. A new request will require approval.',
       pause:'Pause access until you reactivate this member? Existing sessions and viewer links will stop working.',
@@ -172,9 +207,9 @@ export async function bindRegister(modal){
  }catch(error){host.textContent=error.message}
 }
 
-function paymentForm(modal,user,enabled){
- if(!enabled)return modal('Email setup required','<p>Set RESEND_API_KEY and PAYMENT_FROM_EMAIL in the Vercel project. Use an address on your verified sending domain and redeploy.</p>');
- modal('Email payment request','<form class="access-form" id="paymentRequest"><p>To <b>'+esc(user.email)+'</b></p>'+
+function paymentForm(modal,user,gmail){
+ if(!gmail.connected)return modal('Connect Gmail first','<p>Use the Payment emails panel above the member list to connect your sender account.</p>');
+ modal('Email payment request','<form class="access-form" id="paymentRequest" method="post"><p>From '+esc(gmail.sender)+'<br>To <b>'+esc(user.email)+'</b></p>'+
   '<label>Amount (₹)<input type="number" name="amount" min="0.01" max="9999999.99" step="0.01" required></label>'+
   '<label>Due date<input name="due" type="date" required></label>'+
   '<label>Payment link<input name="url" type="url" placeholder="https://" maxlength="1500" required></label>'+
@@ -189,8 +224,8 @@ function paymentForm(modal,user,enabled){
   status.textContent='Sending…';
   try{
    const result=await call('payment-request','POST',{id:user.id,...data});
-   status.textContent=result.unrecorded?'Resend accepted the email. The register could not be updated. Check Resend before retrying.':
-    result.duplicate?'Already requested in the last 24 hours. No second email was sent.':'Resend accepted the request. Check delivery in Resend.';
+   status.textContent=result.unrecorded?'Gmail accepted the email. The register could not be updated. Check Sent before retrying.':
+    result.duplicate?'Already requested in the last 24 hours. No second email was sent.':'Gmail accepted the request. Check your Sent folder.';
    button.hidden=true;
    await bindRegister(modal);
   }catch(error){button.disabled=false;status.textContent=error.message}

@@ -726,6 +726,7 @@ const connectionMessages={
  renewed:'Access restored for this browser. Finish the Vercel step below to restore other devices.',
  timeout:'The sign-in link expired. Start again in the same browser and allow cookies.',
  cancelled:'Google access was cancelled. Your existing files are unchanged.',
+ denied:'Google did not grant access. If the consent screen says the app is being tested, ask the owner to add your Google account as a test user. Then try again.',
  permission:'Approve both requested Drive permissions in Google and try again.',
  workspace:'Drive could not verify the existing workspace. Check DRIVE_STATE_ID and the OAuth project in Vercel. Do not create another workspace.',
  owner:'Choose the verified website owner account.',client:'Check the Google client ID and secret in Vercel.',
@@ -848,6 +849,11 @@ if(viewerToken===null){
    }});
   }
  }catch(e){
+  // An expired Drive grant is cleared by the server on the first state request.
+  if(sessionInfo.status==='active'&&e.status===409&&!waiting()){
+   const updated=await call('session').catch(()=>null);
+   if(updated?.status==='connect'&&updated.scope===sessionInfo.scope&&!waiting())location.reload();
+  }
   if(sessionInfo.status==='active'&&!user)viewerError='Could not open your Drive. Sign in again.';
   if(user||location.hash.startsWith('#workspace'))toast(e.message);
  }

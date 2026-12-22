@@ -199,3 +199,11 @@
 #projectPanel [hidden]{display:none}
 @container (min-width:740px){.area-selector{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container (max-width:410px){.daily .area-selector button{font-size:.81rem;gap:.32rem;padding:.62rem .42rem}.area-selector button .glyph{width:14px}}
+
+.gmail-box{margin-block:1.1rem 1.6rem;padding:clamp(.85rem,2.5vw,1.4rem);border-radius:1rem;background:var(--control);border:1px solid var(--line);overflow-wrap:anywhere}
+.gmail-box h3{margin:.35rem 0;font-size:clamp(1rem,2.25vw,1.3rem)}
+.gmail-box .actions{margin-block:.8rem;gap:.6rem}
+.gmail-box p,.consent-help{color:var(--muted);font-size:.925rem;line-height:1.55}
+.consent-help{margin-top:.85rem;overflow-wrap:anywhere}
+.consent-help summary{font-weight:550;color:var(--cyan);cursor:pointer}
+.consent-help code{display:block;white-space:normal;overflow-wrap:anywhere;padding:.65rem;background:var(--surface);color:var(--ink);border-radius:.5rem}

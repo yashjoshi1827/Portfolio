@@ -26,17 +26,34 @@ const docs=new Map([['existing',{state:manifest,account:'owner',revision:1}]]);
 let fileRevision='revision1',duringDownload=false;
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const sent=[];
-let rejectMail=false;
+let rejectMail=false,expireMember=false,wrongSender=false,challenge='';
+const sendScope='https://www.googleapis.com/auth/gmail.send';
+delete process.env.GMAIL_CLIENT_ID;
+delete process.env.GMAIL_CLIENT_SECRET;
 globalThis.fetch=async (input,init={})=>{
  const url=new URL(input),p=url.searchParams;
- if(url.hostname==='api.resend.com'){
-  assert.equal(url.pathname,'/emails');
+ if(url.hostname==='gmail.googleapis.com'){
+  assert.equal(url.pathname,'/gmail/v1/users/me/messages/send');
+  assert.equal(init.headers.Authorization,'Bearer owner');
+  if(rejectMail==='timeout')throw Error('Timeout');
   if(rejectMail)return Response.json({},{status:403});
-  assert.match(init.headers['Idempotency-Key'],/^workspace\/[a-f0-9]{64}$/);
-  sent.push(JSON.parse(init.body));
+  const mime=Buffer.from(JSON.parse(init.body).raw,'base64url').toString();
+  const [headers,body]=mime.split('\r\n\r\n');
+  sent.push({headers,text:Buffer.from(body,'base64').toString()});
   return Response.json({id:'message1'});
  }
  if(url.hostname==='oauth2.googleapis.com'){
+  if(init.body.get('client_id')==='gmail-client'){
+   assert.equal(init.body.get('client_secret'),'gmail-secret');
+   const code=init.body.get('code');
+   if(code){
+    assert.equal(init.body.get('redirect_uri'),origin+'/api/portfolio?action=gmail-callback');
+    assert.equal(createHash('sha256').update(init.body.get('code_verifier')).digest('base64url'),challenge);
+   }else assert.equal(init.body.get('refresh_token'),'mail-token-test');
+   return Response.json({access_token:code==='wrong'||wrongSender?'other':'owner',
+    ...(code?{refresh_token:'mail-token-test'}:{}),scope:code==='denied'?'openid email':'openid email '+sendScope});
+  }
+  if(expireMember&&init.body.get('refresh_token')==='member-refresh')return Response.json({error:'invalid_grant'},{status:400});
   const account=(init.body.get('code')||init.body.get('refresh_token')).split('-')[0];
   return Response.json({access_token:account,expires_in:3600,refresh_token:account+'-refresh',
    scope:'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata'});
@@ -101,6 +118,7 @@ async function api(session,action,method='GET',body,query={},expect=200){
 }
 async function signIn(account,session={},action='login'){
  const auth=await api(session,action,'GET',null,{},302);
+ assert(!new URL(auth).searchParams.get('scope').includes('gmail'));
  const state=new URL(auth).searchParams.get('state');
  const back=await api(session,'callback','GET',null,{state,code:account},303);
  assert.equal(back,origin+'/#tools/today');
@@ -246,22 +264,83 @@ const control=(operation,session=owner,expect=200)=>api(session,'manage-account'
 await control('pause',member,403);
 const request={id,amount:'89.50',url:'https://pay.example/request',due:'2027-01-21',email:'forged@example.com'};
 const mail=(session,expect=200,body=request)=>api(session,'payment-request','POST',body,{},expect);
-delete process.env.RESEND_API_KEY;
 await mail(owner,503);
-process.env.RESEND_API_KEY='fake';
-process.env.PAYMENT_FROM_EMAIL='accounts@example.com';
+assert.equal((await api(owner,'register')).gmail.configured,false);
+process.env.GMAIL_CLIENT_ID='gmail-client';
+process.env.GMAIL_CLIENT_SECRET='gmail-secret';
+await mail(owner,409);
 await mail(member,403);
+for(const op of ['gmail-connect','gmail-disconnect']){
+ await api(member,op,'POST',{}, {},403);
+ await api(anon,op,'POST',{}, {},403);
+}
+await api(member,'gmail-callback','GET',null,{},403);
+async function begin(){
+ const {url}=await api(owner,'gmail-connect','POST',{});
+ const options=new URL(url).searchParams;
+ assert.equal(options.get('login_hint'),ownerEmail);
+ assert.equal(options.get('scope'),'openid email '+sendScope);
+ assert.equal(options.get('access_type'),'offline');
+ assert.equal(options.get('client_id'),'gmail-client');
+ assert.equal(options.get('code_challenge_method'),'S256');
+ assert(!url.includes('gmail-secret'));
+ challenge=options.get('code_challenge');
+ return options.get('state');
+}
+const finish=(state,code='owner',session=owner)=>api(session,'gmail-callback','GET',null,{state,code},303);
+const outcome=key=>origin+'/#workspace/register?gmail='+key;
+assert.equal(await finish('invalid'),outcome('timeout'));
+const stale=await begin();
+const switched={};
+await signIn('owner',switched);
+switched.cookies.gmail_oauth=owner.cookies.gmail_oauth;
+assert.equal(await finish(stale,'owner',switched),outcome('timeout'));
+assert.equal(await finish(await begin(),'wrong'),outcome('owner'));
+assert.equal(await finish(await begin(),'denied'),outcome('permission'));
+const good=await begin();
+assert.equal(await finish(good),outcome('connected'));
+assert.equal(await finish(good),outcome('timeout'));
+const dashboard=await api(owner,'register');
+assert.equal(dashboard.gmail.connected,true);
+assert(!JSON.stringify(dashboard).includes('gmailGrant'));
+assert(!JSON.stringify([...docs.values()]).includes('mail-token-test'));
+assert.equal(sent.length,0);
 await mail(owner,400,{...request,url:'javascript:bad'});
 await mail(owner,400,{...request,amount:'-100'});
+wrongSender=true;
+await mail(owner,502);
+wrongSender=false;
 rejectMail=true;
 await mail(owner,502);
 rejectMail=false;
 assert.equal((await mail(owner)).accepted,true);
 assert.equal((await mail(owner)).duplicate,true);
 assert.equal(sent.length,1);
-assert.deepEqual(sent[0].to,['member@example.test']);
+assert(sent[0].headers.includes('From: Personal Workspace <'+ownerEmail+'>'));
+assert(sent[0].headers.includes('Reply-To: '+ownerEmail));
+assert(sent[0].headers.includes('To: member@example.test'));
+assert(!sent[0].headers.includes('forged'));
 assert.match(sent[0].text,/89\.50/);
+assert(sent[0].text.includes(request.url));
 assert(!JSON.stringify(await read()).includes('89.50'));
+rejectMail='timeout';
+await mail(owner,409,{...request,amount:'100'});
+rejectMail=false;
+await mail(owner,409,{...request,amount:'100'});
+await mail(owner,200,{...request,amount:'110'});
+assert.equal((await mail(owner)).duplicate,true);
+assert.equal(sent.length,2);
+await api(owner,'gmail-disconnect','POST',{});
+assert.equal((await api(owner,'register')).gmail.connected,false);
+await mail(owner,409,{...request,amount:'120'});
+const originalId=(await api(member,'state')).state.tracker.profile.name;
+expireMember=true;
+await denied(member,'state',409);
+assert.equal((await api(member,'session')).status,'connect');
+expireMember=false;
+assert.equal((await signIn('member',member,'member-drive')).status,'active');
+assert.equal((await api(member,'state')).state.tracker.profile.name,originalId);
+console.log('Owner-only Gmail OAuth, protected credentials, payment emails, ambiguous retries and Drive reconnection passed.');
 const revoked={view:token(await api(member,'viewer-link','POST'))};
 await control('pause');
 await denied(member,'state',401);

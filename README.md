@@ -17,11 +17,25 @@ The owner keeps using **Continue with Google**. Members use a login ID (4–32 c
 
 Open **Workspace → Personal Workspace WEBAPP** or go directly to `/#workspace/register` as the owner. Pause and discontinue both block access until reactivation. Paused is for a temporary hold. Discontinued keeps the registration as inactive. Neither status renews automatically. Old sessions and viewer links stop working and stay revoked on reactivation. **Require password reset** closes all member sessions and clears the saved password hash. The member must verify with Google and set a new password. **Delete** removes the sign-in, stored Drive connection, register entry and review history. It leaves files in the member’s own Drive. Returning members need approval again. If cleanup stops, choose **Retry deletion**.
 
-### Email payment requests
+### Google sign-in and Drive access
 
-Set two server variables in the Personal Workspace Vercel project before deploying. Set `RESEND_API_KEY` as a secret with sending permission. Set `PAYMENT_FROM_EMAIL` as config with an address on a domain you have verified with [Resend](https://resend.com/domains). The reply address is the owner email. The login and tracker work without email configuration.
+If Google shows **403 access_denied** and says that only approved testers can use the app, open [Audience](https://console.cloud.google.com/auth/audience) in the original Google Cloud project. Match the web client ID to `GOOGLE_CLIENT_ID`. Under **Test users → Add users**, save the exact Google address used for Drive and retry with that account. Approval in the workspace is a separate step. An email-only sign-in can succeed before Google blocks a Drive connection.
 
-Select **Email payment request** next to the member. Enter a rupee amount, due date and HTTPS checkout link from your payment provider, then confirm the registered address. Resend receives that email address and the payment message. The register stores the latest accepted request summary. Identical requests are deduplicated for 24 hours. Check delivery in Resend and payment with your provider. Access changes are manual. Confirm that your hosting plan allows commercial use before charging members.
+While External is in Testing, Drive authorizations can expire after seven days. Reconnect the same account to keep the existing workspace. For a public launch, review [Google's audience requirements](https://support.google.com/cloud/answer/15549945), change the original project's publishing status through **Audience → Publish app** and complete any verification Google requests. Keep the owner approval step in the dashboard.
+
+### Email payment requests from the owner's Gmail
+
+1. Sign in as `yashjoshi1827@gmail.com`. Use a separate [Personal mode project](https://console.cloud.google.com/auth/overview/personal) for the owner-only sender. Only its creator can authorize the sender. Select **Web application**. Leave the member sign-in project, Drive credentials and session secret unchanged.
+2. Register this exact **Authorized redirect URI** for the sender client. If deploying to a different domain, replace the origin with the exact `PORTFOLIO_ORIGIN` value without a trailing slash.
+
+   ```text
+   https://yashjoshiportfolio-zeta.vercel.app/api/portfolio?action=gmail-callback
+   ```
+
+3. Copy the new client ID and secret securely when the dialog appears. Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in this new project. The sender requests verified identity and `gmail.send`. It cannot read the inbox. Members only authorize identity and Drive access.
+4. In the Personal Workspace Vercel project's **Production** environment, set `GMAIL_CLIENT_ID` as **Config** and `GMAIL_CLIENT_SECRET` as **Secret**. Deploy the update. The payment feature no longer uses `RESEND_API_KEY` or `PAYMENT_FROM_EMAIL`. Never enter a Gmail password or commit credential files.
+5. Sign in as owner and open **Personal Workspace WEBAPP → Payment emails → Connect Gmail** at `/#workspace/register`. Confirm the sending permission. Connecting sends no email. An encrypted refresh token is kept in the owner's private Drive register. **Disconnect** removes this connection from the register. To revoke access at Google too, visit [Google Account connections](https://myaccount.google.com/connections).
+6. Choose **Email payment request** beside a registered member. Review the recipient, amount in rupees, due date and HTTPS payment link, then confirm. Identical requests are held for 24 hours. If delivery is uncertain, check Gmail **Sent** before trying again. Confirm actual payments with your payment provider. Access changes remain manual.
 
 ### Projects and daily tasks
 

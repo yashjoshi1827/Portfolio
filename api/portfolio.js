@@ -1,5 +1,6 @@
 import {passwordLogin,setPassword,manageAccount} from '../lib/workspace-login.js';
-import {emailPayment,mailEnabled} from '../lib/payment-request.js';
+import {emailPayment} from '../lib/payment-request.js';
+import {gmailStatus,gmailStart,gmailFinish} from '../lib/owner-gmail.js';
 import {profile} from '../dist/data.js';
 import {validate} from '../dist/quest-model.js';
 import {fail,ownerEmail as owner,issueViewer,readViewer,googleIdentity,saveLogin,loginRecord,memberAccess,readDocument,writeDocument,register,memberRecord,requestAccess,decideAccount,visibleRegister,createWorkspace,checkMemberFiles} from '../lib/workspace-access.js';
@@ -105,6 +106,27 @@ export default async function handler(req,res){
   const age=kind==='p'?43200:900;
   return cookie('admin',sign(['member',id,generation,kind].join('-'),age*1000),age);
  };
+ if(['gmail-connect','gmail-callback','gmail-disconnect'].includes(action)){
+  if(!adminSession||!origin)throw fail(403,'Only the signed-in site owner can manage Gmail.');
+  if(action==='gmail-callback'){
+   if(method!=='GET')throw fail(405,'Unsupported method.');
+   res.setHeader('Referrer-Policy','no-referrer');
+   res.setHeader('Set-Cookie',cookie('gmail_oauth','',0));
+   let result;
+   try{result=await gmailFinish(directory,origin,cookies.admin,cookies.gmail_oauth,req.query)}
+   catch(e){result=e.gmail||'unavailable'}
+   return res.redirect(303,origin+'/#workspace/register?gmail='+result);
+  }
+  if(method!=='POST'||req.headers.origin!==origin)throw fail(403,'Open the owner dashboard on the configured site.');
+  if(action==='gmail-connect'){
+   const {proof,url}=gmailStart(origin,cookies.admin);
+   res.setHeader('Set-Cookie',cookie('gmail_oauth',proof,600));
+   return res.json({url});
+  }
+  res.setHeader('Set-Cookie',cookie('gmail_oauth','',0));
+  await directory(reg=>{if(!reg.gmailGrant)return false;delete reg.gmailGrant});
+  return res.json({ok:true});
+ }
  if(['password-login','set-password','manage-account','payment-request'].includes(action)){
   if(method!=='POST'||!origin||req.headers.origin!==origin)throw fail(403,'Open the site in your browser and try again.');
   if(action==='password-login'){
@@ -169,7 +191,10 @@ export default async function handler(req,res){
  }
  if(['register','review-account','review-note','review-open'].includes(action)){
   if(!adminSession)throw fail(403,'Only the website owner can review requests.');
-  if(action==='register'&&method==='GET')return res.json({...visibleRegister(await directory()),mailEnabled:mailEnabled()});
+  if(action==='register'&&method==='GET'){
+   const registry=await directory();
+   return res.json({...visibleRegister(registry),gmail:gmailStatus(registry)});
+  }
   if(method!=='GET'&&req.headers.origin!==origin)throw fail(403,'Invalid origin.');
   if(action==='review-account'&&method==='POST'){
    await directory(reg=>decideAccount(reg,req.body||{}));
@@ -229,6 +254,7 @@ export default async function handler(req,res){
   res.setHeader('Referrer-Policy','no-referrer');
   if((!folders&&!connect&&!recovering&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)return landing('timeout');
   res.setHeader('Set-Cookie',cookie('oauth','',0));
+  if(req.query.error==='access_denied')return landing('denied');
   if(req.query.error||!req.query.code)return landing('cancelled');
   try{
    const data=await exchange({grant_type:'authorization_code',code:req.query.code,redirect_uri:callback});
@@ -292,7 +318,7 @@ export default async function handler(req,res){
   if(!recovery||req.headers.origin!==origin)throw fail(403,'Reconnect Drive as the owner in this browser first.');
   await token(recovery);return res.json({value:recovery});
  }
- if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0)]);return res.json({ok:true})}
+ if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0),cookie('gmail_oauth','',0)]);return res.json({ok:true})}
  if(['device-exchange','device-refresh'].includes(action)&&method==='POST'){
   const key=verifyKey(action==='device-exchange'?'pair':'device',(req.headers.authorization||'').replace(/^Bearer /,''));
   return res.json(await devices(await token(),action,key,sign));
