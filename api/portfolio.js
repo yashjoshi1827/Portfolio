@@ -10,7 +10,7 @@ import {devices,verifyKey} from '../lib/devices.js';
 import {publicGallery,cleanProfile,removedProjects} from '../dist/presentation.js';
 import {seal,unseal} from '../lib/recovery.js';
 import {folderAccess,storeGrant,beginUpload,rootFolder,categoryFolders,arrangeFile} from '../lib/drive-folders.js';
-import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 const google='https://www.googleapis.com', drive=google+'/drive/v3/files/';
@@ -34,12 +34,30 @@ function sign(type,life){
  return body+'.'+createHmac('sha256',key).update(body).digest('hex');
 }
 function valid(value,type){
- if(typeof value!=='string'||!process.env.SESSION_SECRET)return false;
+ if(typeof value!=='string'||!(process.env.SESSION_SECRET?.length>=32))return false;
  const [t,exp,nonce,mac,...rest]=value.split('.');if(rest.length||t!==type||!/^\d+$/.test(exp)||+exp<Date.now()||!/^\w{32}$/.test(nonce)||!/^\w{64}$/.test(mac||''))return false;
  const expected=createHmac('sha256',process.env.SESSION_SECRET).update([t,exp,nonce].join('.')).digest('hex');return timingSafeEqual(Buffer.from(mac),Buffer.from(expected));
 }
 const cookie=(name,value,age)=>name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
 const authURL='https://oauth2.googleapis.com/token';
+const challengeFor=value=>createHash('sha256').update(value).digest('base64url');
+// Keep the verifier, flow and session binding out of URLs and browser scripts.
+function beginGoogle(action,callback,session){
+ const state=randomBytes(32).toString('base64url'),verifier=randomBytes(32).toString('base64url');
+ const proof=seal(JSON.stringify({purpose:'google-login',action,callback,state,verifier,
+   session:challengeFor(session||''),expires:Date.now()+600000}));
+ return {state,proof,code_challenge:challengeFor(verifier)};
+}
+function finishGoogle(cookies,state,callback){
+ try{
+  const flow=JSON.parse(unseal(cookies.oauth));
+  if(flow?.purpose==='google-login'&&typeof state==='string'&&flow.state===state&&
+     flow.session===challengeFor(cookies.admin||'')&&flow.callback===callback&&
+     Number.isSafeInteger(flow.expires)&&flow.expires>Date.now()&&
+     ['login','recover','folders','member-drive'].includes(flow.action))return flow;
+ }catch{}
+ return null;
+}
 async function jsonResponse(r){
  if(!r.ok){
   if(r.status===404)throw fail(502,'Drive could not find the workspace. Check DRIVE_STATE_ID and the owner account. Do not create a second workspace.');
@@ -77,9 +95,14 @@ async function token(override){
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
+ res.setHeader('X-Frame-Options','DENY');
  const config=process.env,action=String(req.query.action||'public'),method=req.method;
  const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(v=>v.trim().split('=')));
- const admin=valid(cookies.admin,'admin')||valid(cookies.admin,'companion')||valid((req.headers.authorization||'').replace(/^Bearer /,''),'phone');
+ const phone=valid((req.headers.authorization||'').replace(/^Bearer /,''),'phone');
+ const browserOwner=valid(cookies.admin,'admin')||valid(cookies.admin,'companion');
+ const admin=browserOwner||phone;
  const memberType=cookies.admin?.split('.')[0];
  const ticket=/^member-([a-f0-9]{64})-([a-f0-9]{32})-([gpr])$/.exec(memberType);
  const member=ticket&&valid(cookies.admin,memberType)?ticket[1]:null;
@@ -87,9 +110,12 @@ export default async function handler(req,res){
  const recovery=valid(cookies.admin,'admin')&&cookies.drive_repair!==config.DRIVE_RECONNECT?cookies.drive_repair:undefined;
  const origin=config.PORTFOLIO_ORIGIN?.trim().replace(/\/+$/,''),callback=origin+'/api/portfolio?action=callback';
  try{
- const phoneOrigin='https://yashjoshiportfolio-zeta.vercel.app';
- const mobileHost=req.headers.origin===phoneOrigin&&'https://'+req.headers.host===phoneOrigin;
- if(method!=='GET'&&req.headers.origin&&req.headers.origin!==origin&&!mobileHost)throw fail(403,'Invalid origin.');
+ if(config.VERCEL_ENV==='production'&&(!origin||!origin.startsWith('https://')||new URL(origin).origin!==origin))
+  throw fail(503,'Check the HTTPS website origin in Vercel.');
+ // Native device requests authenticate with a bearer token. Browser writes
+ // must come from the canonical site even if the Origin header is absent.
+ if(method!=='GET'&&(browserOwner||member||req.headers.origin)&&(!origin||req.headers.origin!==origin))
+  throw fail(403,'Invalid origin.');
  const adminSession=valid(cookies.admin,'admin');
  const scope=member||'owner';
  const ownerAccess=()=>token(recovery);
@@ -235,9 +261,11 @@ export default async function handler(req,res){
    await requirePassword();
    memberRecord(await directory(),member);
   }
-  const state=sign(connect?'connect-'+memberType:folders?'folders':action==='recover'?'recover':'state',600000);
-  res.setHeader('Set-Cookie',cookie('oauth',state,600));
+  if(!config.DRIVE_STATE_ID||!(config.SESSION_SECRET?.length>=32))throw fail(503,'Complete workspace setup before connecting Google.');
+  const {state,proof,code_challenge}=beginGoogle(action,callback,cookies.admin);
+  res.setHeader('Set-Cookie',cookie('oauth',proof,600));
   const options={client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',state,
+    code_challenge,code_challenge_method:'S256',
     scope:folders||connect?'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata':'openid email',
     prompt:folders||connect?'consent':'select_account'};
   if(folders||connect){
@@ -247,17 +275,17 @@ export default async function handler(req,res){
   return res.redirect(302,'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams(options));
  }
  if(action==='callback'&&method==='GET'){
-  const folders=valid(req.query.state,'folders');
-  const connect=member&&mode==='p'&&valid(req.query.state,'connect-'+memberType);
-  const recovering=valid(req.query.state,'recover');
+  if(!origin)throw fail(503,'Configure the website address first.');
+  const flow=finishGoogle(cookies,req.query.state,callback);
   const landing=reason=>res.redirect(303,origin+'/#workspace/settings?drive='+reason);
-  res.setHeader('Referrer-Policy','no-referrer');
-  if((!folders&&!connect&&!recovering&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)return landing('timeout');
+  if(!flow)return landing('timeout');
+  const folders=flow.action==='folders',connect=flow.action==='member-drive',recovering=flow.action==='recover';
+  if(connect&&(!member||mode!=='p'))return landing('timeout');
   res.setHeader('Set-Cookie',cookie('oauth','',0));
   if(req.query.error==='access_denied')return landing('denied');
-  if(req.query.error||!req.query.code)return landing('cancelled');
+  if(req.query.error||typeof req.query.code!=='string'||!req.query.code)return landing('cancelled');
   try{
-   const data=await exchange({grant_type:'authorization_code',code:req.query.code,redirect_uri:callback});
+   const data=await exchange({grant_type:'authorization_code',code:req.query.code,code_verifier:flow.verifier,redirect_uri:callback});
    if(!folders){
     const who=await googleIdentity(data.access_token);
     if(connect){
@@ -318,7 +346,7 @@ export default async function handler(req,res){
   if(!recovery||req.headers.origin!==origin)throw fail(403,'Reconnect Drive as the owner in this browser first.');
   await token(recovery);return res.json({value:recovery});
  }
- if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0),cookie('gmail_oauth','',0)]);return res.json({ok:true})}
+ if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0),cookie('gmail_oauth','',0),cookie('oauth','',0)]);return res.json({ok:true})}
  if(['device-exchange','device-refresh'].includes(action)&&method==='POST'){
   const key=verifyKey(action==='device-exchange'?'pair':'device',(req.headers.authorization||'').replace(/^Bearer /,''));
   return res.json(await devices(await token(),action,key,sign));
@@ -449,6 +477,7 @@ export default async function handler(req,res){
  if(action==='upload'&&method==='POST')return res.json(await beginUpload(access,req.body||{},req.headers.origin||null,memberDrive));
  if(['pdf','media','attachment'].includes(action)&&method==='GET'){
   const {state}=await latest(),key=String(req.query.id||'');
+  if(action==='attachment')res.setHeader('Content-Disposition','attachment');
   if(action==='pdf'&&!published(state).pdfs.some(x=>x.id===key))throw fail(404,'PDF unavailable.');
   const match=state.index.find(x=>x.id===key);if(!match)throw fail(404,'File unavailable.');
   const item=action==='media'&&publicGallery(state).find(f=>f.id===key);

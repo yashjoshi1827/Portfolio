@@ -22,6 +22,7 @@ assert.deepEqual(folderPath({link:'topic',name:'code.zip'},tracker),['Software',
 assert.deepEqual(folderPath({link:'p',url:'https://example.org'},tracker),['Study Material','VLSI','Links']);
 assert.deepEqual(folderPath({project:'rc-car',type:'video/mp4'},tracker),['Projects','RC Car','Videos']);
 assert.deepEqual(folderPath({gallery:true,type:'application/pdf'},tracker),['Articles','PDFs']);
+let challenge;
 let cookies={},grant,owner=true,scope=true,workspace=true,transfers=0,updates=0,managed=true,created=[];
 const before=globalThis.fetch;
 const json=Response.json.bind(Response);
@@ -29,6 +30,9 @@ globalThis.fetch=async (input,init={})=>{
  const u=new URL(input),method=init.method||'GET',args=u.searchParams;
  if(u.hostname==='oauth2.googleapis.com'){
   const refresh=init.body.get('refresh_token');
+  if(!refresh){
+   assert.equal(createHash('sha256').update(init.body.get('code_verifier')).digest('base64url'),challenge);
+  }
   if(refresh==='old')return json({error:'invalid_grant'},{status:400});
   if(refresh)assert.equal(refresh,'new-private-grant');
   return json({access_token:'new-access',expires_in:3600,refresh_token:'new-private-grant',scope:scope?'openid email https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file':'openid email'});
@@ -81,6 +85,9 @@ async function request(action,query={},body,jar=cookies){
 async function consent(wrong=false){
  const first=await request('folders');
  const params=new URL(first.url).searchParams;
+ assert.equal(params.get('code_challenge_method'),'S256');
+ challenge=params.get('code_challenge');
+ assert.match(challenge,/^[\w-]{43}$/);
  assert.equal(params.get('redirect_uri'),origin+'/api/portfolio?action=callback');
  const result=await request('callback',{code:'fixture',state:wrong?'not-valid':params.get('state')});
  assert.equal(result.code,303);return result.url.split('drive=')[1];

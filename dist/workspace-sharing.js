@@ -2,6 +2,32 @@ import {call,flushWorkspace} from './studio-sync.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
 
+// Explain the selected permission before directing the visitor to Google.
+const explanations={
+ login:['Verify your Google account','Google shares your verified email address and an account identifier. We store a sign-in record even if you leave before requesting access. The owner reviews registration requests separately.'],
+ recover:['Verify your account for recovery','Google shares your verified email address and account identifier so we can match your sign-in record and let you reset your password.'],
+ 'member-drive':['Connect your Google Drive','Personal Workspace reads and updates private app data and files it creates or you authorize. An encrypted connection lets the server sync your work and serve items you share, even when you are signed out. The owner can read notes you submit for review.'],
+ folders:['Connect Drive folders','Personal Workspace uses private app data and authorized Drive files to sync the workspace and provide the content you choose to share. Your encrypted connection allows continued access after you sign out.'],
+ gmail:['Send payment emails','Only the owner can connect Gmail. We verify the sender address and store an encrypted connection. Each confirmed request sends the registered email address, amount, due date and payment link to Gmail for delivery. This permission cannot read your inbox.']
+};
+export function confirmGoogle(action){
+ if(!Object.hasOwn(explanations,action)||document.getElementById('googleConsent'))return Promise.resolve(false);
+ const [title,notice]=explanations[action];
+ const dialog=document.createElement('dialog');
+ dialog.id='googleConsent';
+ dialog.setAttribute('aria-labelledby','consentTitle');
+ dialog.setAttribute('aria-describedby','consentText');
+ dialog.innerHTML='<div class="eyebrow">Personal Workspace</div><h2 id="consentTitle">'+esc(title)+'</h2>'+
+  '<p id="consentText">'+esc(notice)+'</p><p class="policy-info"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>'+
+  '<form method="dialog" class="actions"><button class="button quiet" value="cancel" autofocus>Cancel</button>'+
+  '<button class="button primary" value="continue">Continue to Google</button></form>';
+ document.body.append(dialog);
+ return new Promise(resolve=>{
+  dialog.addEventListener('close',()=>{dialog.remove();resolve(dialog.returnValue==='continue')},{once:true});
+  dialog.showModal();
+ });
+}
+
 export function credentials(session={}){
  const reset=session.status==='reset',setup=reset||session.status==='setup';
  const action=setup?'set-password':'password-login';
@@ -62,8 +88,8 @@ export function requestPage(session){
  const action=session.status==='pending'?'<a class="button" href="/api/portfolio?action=login">Verify again</a>':
   session.status==='connect'?'<a class="button primary" href="/api/portfolio?action=member-drive">Connect Google Drive</a>'+
    '<details class="consent-help"><summary>Google shows “Access blocked”?</summary><p>If Google says the app is being tested, ask the owner to add '+esc(session.email)+' to Google’s test users. Then retry here with that account. Your workspace approval stays in place.</p></details>':
-  '<form class="identity access-form" id="requestForm"><label>Real name<input name="realName" autocomplete="name" maxlength="100" required></label><label>Display name<input name="name" maxlength="65" required></label><button class="button primary">Send request</button><p role="alert"></p></form>';
- return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button></section></main>';
+  '<form class="identity access-form" id="requestForm"><p class="policy-info">The owner receives your verified email and both names to review this request.</p><label>Real name<input name="realName" autocomplete="name" maxlength="100" required></label><label>Display name<input name="name" maxlength="65" required></label><button class="button primary">Send request</button><p role="alert"></p></form>';
+ return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button><p class="policy-info"><a href="/privacy.html">Privacy Policy</a></p></section></main>';
 }
 export function bindRequest(){
  bindCredentials();
@@ -126,6 +152,7 @@ function senderPanel(gmail){
  return '<section class="gmail-box"><div class="eyebrow">Payment emails</div><h3>'+esc(gmail.sender)+'</h3>'+
   '<p>'+(gmail.connected?'Gmail connected. Confirm each request before sending.':'Connect your Gmail account to send payment requests. Only the owner can do this.')+'</p>'+
   setup+(error?'<p role="status" class="warning">'+esc(error)+'</p>':'')+'<div class="actions">'+connect+remove+'</div>'+
+  '<p class="policy-info">Disconnect removes the saved sender credential. To revoke Google access, open <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account connections</a>.</p>'+
   '<details class="consent-help"><summary>Google setup and blocked sign-ins</summary>'+
   '<p>For payment emails, enable the Gmail API in the sender project. Set this web client redirect address exactly.</p><code>'+esc(location.origin)+'/api/portfolio?action=gmail-callback</code>'+
   '<p>For a member blocked by Google’s testing screen, choose the original sign-in and Drive project under <a class="text-link" href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">Google Auth Platform → Audience</a>. Add their Google email under Test users or publish the app when ready. This is separate from approving them here.</p></details></section>';
@@ -167,6 +194,7 @@ export async function bindRegister(modal){
    try{
     const d=button.dataset;
     if(d.gmail==='connect'){
+     if(!await confirmGoogle('gmail'))return;
      await flushWorkspace();
      const {url}=await call('gmail-connect','POST');
      location.assign(url);

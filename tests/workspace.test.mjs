@@ -26,6 +26,7 @@ const docs=new Map([['existing',{state:manifest,account:'owner',revision:1}]]);
 let fileRevision='revision1',duringDownload=false;
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const sent=[];
+let expectedChallenge='';
 let rejectMail=false,expireMember=false,wrongSender=false,challenge='';
 const sendScope='https://www.googleapis.com/auth/gmail.send';
 delete process.env.GMAIL_CLIENT_ID;
@@ -52,6 +53,11 @@ globalThis.fetch=async (input,init={})=>{
    }else assert.equal(init.body.get('refresh_token'),'mail-token-test');
    return Response.json({access_token:code==='wrong'||wrongSender?'other':'owner',
     ...(code?{refresh_token:'mail-token-test'}:{}),scope:code==='denied'?'openid email':'openid email '+sendScope});
+  }
+  if(init.body.has('code')){
+   const verifier=init.body.get('code_verifier');
+   assert.match(verifier,/^[\w-]{43}$/);
+   assert.equal(createHash('sha256').update(verifier).digest('base64url'),expectedChallenge);
   }
   if(expireMember&&init.body.get('refresh_token')==='member-refresh')return Response.json({error:'invalid_grant'},{status:400});
   const account=(init.body.get('code')||init.body.get('refresh_token')).split('-')[0];
@@ -95,16 +101,20 @@ globalThis.fetch=async (input,init={})=>{
  }
  return Response.json({etag:'"'+doc.revision+'"'});
 };
-async function api(session,action,method='GET',body,query={},expect=200){
+async function api(session,action,method='GET',body,query={},expect=200,overrideHeaders={}){
  const headers={origin,cookie:Object.entries(session.cookies||{}).map(([k,v])=>k+'='+v).join('; ')};
  if(session.scope)headers['x-workspace']=session.scope;
+ Object.assign(headers,overrideHeaders);
+ const received=new Map();
  const bytes=[];
  const res=new Writable({write(chunk,encoding,next){bytes.push(chunk);next()}});
  Object.assign(res,{
   statusCode:200,
   status(n){this.statusCode=n;return this},
   setHeader(k,v){
+   received.set(k,v);
    if(k==='Set-Cookie')for(const cookie of [v].flat()){
+    for(const flag of ['Secure','HttpOnly','SameSite=Lax'])assert(cookie.includes(flag));
     const [key,value]=cookie.split(';')[0].split('=');
     (session.cookies??={})[key]=value;
    }
@@ -113,28 +123,59 @@ async function api(session,action,method='GET',body,query={},expect=200){
   json(data){this.data=data}
  });
  await handler({headers,method,query:{action,...query},body},res);
+ assert.match(received.get('Cache-Control'),/no-store/);
+ assert.equal(received.get('Referrer-Policy'),'no-referrer');
+ assert.match(received.get('X-Robots-Tag'),/noindex/);
  assert.equal(res.statusCode,expect,action+' returned '+res.statusCode+' '+JSON.stringify(res.data?.error||res.data||'').slice(0,130));
  return res.data??Buffer.concat(bytes).toString();
 }
 async function signIn(account,session={},action='login'){
  const auth=await api(session,action,'GET',null,{},302);
  assert(!new URL(auth).searchParams.get('scope').includes('gmail'));
- const state=new URL(auth).searchParams.get('state');
+ const params=new URL(auth).searchParams,state=params.get('state');
+ assert.match(state,/^[\w-]{43}$/);
+ assert.equal(params.get('code_challenge_method'),'S256');
+ expectedChallenge=params.get('code_challenge');
+ assert.match(expectedChallenge,/^[\w-]{43}$/);
+ assert(!params.has('code_verifier'));
+ assert.equal(params.get('scope'),action==='member-drive'?'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata':'openid email');
+ assert(!session.cookies.oauth.includes(state));
  const back=await api(session,'callback','GET',null,{state,code:account},303);
  assert.equal(back,origin+'/#tools/today');
+ assert(!session.cookies.oauth);
  const current=await api(session,'session');
  session.scope=current.scope;
  return current;
 }
 const owner={},member={},other={},anon={};
+const temporary={};
+const fresh=async()=>(new URL(await api(temporary,'login','GET',null,{},302))).searchParams.get('state');
+const replay=async(session,state)=>assert.equal(await api(session,'callback','GET',null,{state,code:'unused'},303),origin+'/#workspace/settings?drive=timeout');
+const earlier=await fresh(),later=await fresh();
+assert.notEqual(later,earlier);
+await replay(temporary,earlier);
+await replay({},later);
+const aging=await fresh(),realClock=Date.now;
+try{
+ Date.now=()=>realClock()+601000;
+ await replay(temporary,aging);
+}finally{Date.now=realClock}
+const accountBound=await fresh();
+await replay({cookies:{...temporary.cookies,admin:'changed-session'}},accountBound);
 const denied=(session,action,code=403)=>api(session,action,'GET',null,{},code);
 assert.equal((await signIn('owner',owner)).owner,true);
+await api(owner,'logout','POST',{}, {},403,{origin:undefined});
+await api(owner,'logout','POST',{}, {},403,{origin:'https://another.example'});
+assert.equal((await api(owner,'session')).owner,true);
 assert.equal((await signIn('member',member)).status,'register');
 await denied(member,'register');
 await denied(member,'state');
 await denied(member,'member-drive');
 await api(member,'request-access','POST',{name:'Nova',realName:'A Student',email:'spoof@example.test'});
 assert.equal((await api(member,'session')).status,'pending');
+await denied(member,'state');
+await denied(member,'member-drive');
+await api(member,'viewer-link','POST',{}, {},403);
 const {users}=await api(owner,'register');
 assert.equal(users.length,1);
 assert.equal(users[0].email,'member@example.test');
@@ -340,6 +381,7 @@ assert.equal((await api(member,'session')).status,'connect');
 expireMember=false;
 assert.equal((await signIn('member',member,'member-drive')).status,'active');
 assert.equal((await api(member,'state')).state.tracker.profile.name,originalId);
+console.log('OAuth state lifetime, flow binding, PKCE, origin, cookie and cache controls passed.');
 console.log('Owner-only Gmail OAuth, protected credentials, payment emails, ambiguous retries and Drive reconnection passed.');
 const revoked={view:token(await api(member,'viewer-link','POST'))};
 await control('pause');

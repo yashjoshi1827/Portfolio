@@ -1,3 +1,4 @@
+import './privacy.test.mjs';
 import {cleanProfile,safeType,profileFields} from '../dist/presentation.js';
 import {icon,silicon,shortcuts,meter} from '../dist/design.js';
 import fs from 'node:fs';
@@ -72,6 +73,7 @@ assert.equal(note.published.category,'MATLAB');
 const manifest=JSON.parse(fs.readFileSync(new URL('../vercel.json',import.meta.url)));
 assert.equal(manifest.outputDirectory,'dist');
 for(const file of ['index.html','app.js','style.css','data.js','sw.js','manifest.webmanifest','daily.js','vibrant.css','github.js'])assert.ok(fs.existsSync(new URL('../dist/'+file,import.meta.url)),file);
+assert.ok(a.loginPage().includes('href="/privacy.html"'));
 assert.ok(!a.loginPage().includes('type="password"'),'Unconfigured app must not collect passwords');
 assert.ok(code.includes('if(ws&&!user)'), 'Workspace must require sign-in');
 assert.ok(code.includes('Not connected'));
