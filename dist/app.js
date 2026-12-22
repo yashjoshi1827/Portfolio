@@ -1,3 +1,4 @@
+import {initialSession,initialPublic} from './startup.js';
 import {projectExhibits} from './project-panel.js';
 import {confirmGoogle,credentials,bindCredentials,requestPage,bindRequest,sharePanel,bindShare,registerPanel,bindRegister,noteLibrary,personalHome} from './workspace-sharing.js';
 import {selectAccount,waiting,flushWorkspace} from './studio-sync.js';
@@ -62,6 +63,7 @@ async function persist(store,value){if(!user)throw new Error('Sign in to your wo
  if(isNew&&value.project&&['files','logs','notes'].includes(store))await trackerTransaction(s=>award(s,'Projects',value.project));
  else queueSync();}
 let ownerList=projects;
+let booting=true,guestFrame=null;
 let sessionInfo={},viewerToken=null,viewerError='',expiryTimer,viewDeadline=0,reviewList=[],memberRecords;
 const personal=()=>!!(deployedContent.personal||sessionInfo.status==='active');
 const waterline=()=>{
@@ -139,7 +141,8 @@ function mobileLink(){
 const foot=()=>{
  const person=identity();
  const github=person.githubUser?'<a href="https://github.com/'+esc(person.githubUser)+'">GitHub '+icon('arrow',14)+'</a>':'';
- return '<footer class="container foot"><span>'+esc(person.name)+' · Personal Workspace</span><a href="/privacy.html">Privacy Policy</a>'+
+ const label=person.name==='Personal Workspace'?'Personal Workspace':esc(person.name)+' · Personal Workspace';
+ return '<footer class="container foot"><span>'+label+'</span><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a>'+
   (personal()?'':mobileLink()+'<a href="./downloads/Engineering-Studio.apk" download>Android app ↓</a>')+github+(user?button('Sign out','studio-signout','quiet'):'')+'</footer>';
 };
 function home(){
@@ -153,6 +156,7 @@ function projectPage(id){const p=portfolioList().find(p=>p.id===id);if(!p)return
 let preview=false,ownerBrowser=false;
 const viewerToggle=()=>'<a class="button quiet" data-preview href="?preview=1#home">View as visitor</a>';
 function identity(overrides=deployedContent.profile){
+ if(guestFrame)return {name:'Personal Workspace',githubUser:''};
  if(personal())return {name:sessionInfo.name||'Personal Workspace',headline:'',summary:'',degree:'',college:'',location:'',cgpa:'',asOf:'',githubUser:'',interests:'',skillsText:'',goals:'',...cleanProfile(overrides)};
  return {name:profile.name,headline:'Electronics & communication · GBPIET',summary:profile.summary,
   degree:profile.degree,college:profile.college,location:profile.location,cgpa:profile.cgpa,asOf:'June 2026',
@@ -337,7 +341,7 @@ function loginPage(){
  const ready=sessionInfo.passwordEnabled;
  const saved=location.hash==='#workspace?login=created';
  return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Account</div><h1>Personal Workspace</h1>'+connectionNotice()+
-  '<p class="policy-info">Google verifies your email for registration and recovery. Access requires owner approval. <a href="/privacy.html">Privacy Policy</a></p>'+
+  '<p class="policy-info">Google verifies your email for registration and recovery. Access requires owner approval. <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a></p>'+
   (ready?(saved?'<p class="callout" role="status">Login saved. Sign in with your ID and password.</p>':'')+credentials()+
    '<p class="login-divider">First visit, pending approval or owner access</p>':'<p>Verify your Google account to get started.</p>')+
   '<a class="button '+(ready?'quiet':'primary')+'" href="/api/portfolio?action=login">Continue with Google</a></section></main>';
@@ -581,7 +585,23 @@ document.addEventListener('click',e=>{
  if(!skip)return;
  const main=$('#main');if(main){e.preventDefault();main.tabIndex=-1;main.focus();}
 });
-window.addEventListener('hashchange',()=>{filter='All';search='';render();if(!user)refreshViewer();window.scrollTo({top:0,behavior:'instant'});});
+// During the first Drive read a signed-out visitor can already sign in.
+// Keep protected routes and viewer links behind their normal validation.
+function showGuestRoute(){
+ if(!guestFrame)return;
+ const path=canonical(location.hash.slice(1).split('?')[0]);
+ if(path.startsWith('workspace')||toolPage(path)){
+  $('#app').innerHTML=nav(true)+loginPage()+foot();
+  bindCredentials();
+  document.dispatchEvent(new CustomEvent('studio-render',{detail:{same:false}}));
+ }else if(!guestFrame.isConnected)$('#app').replaceChildren(guestFrame);
+}
+window.addEventListener('hashchange',()=>{
+ filter='All';search='';
+ if(booting){showGuestRoute();return}
+ render();if(!user)refreshViewer();
+ window.scrollTo({top:0,behavior:'instant'});
+});
 window.addEventListener('beforeunload',e=>{if(recorder?.state==='recording'){e.preventDefault();e.returnValue='';}});
 function settle(store,id,change){return new Promise((resolve,reject)=>{
  if(!db)return reject(new Error('Workspace is locked.'));
@@ -690,10 +710,10 @@ function closeViewer(reason){
  $('#modalBody').replaceChildren();
  $('#app').innerHTML='<main class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>Viewer link unavailable</h1><p>'+esc(reason)+'</p></section></main>';
 }
-async function refreshPublic(){
+async function refreshPublic(first=false){
  const seq=++refreshSequence;
  try{
-  const data=await call('public'+viewerQuery());
+  const data=await (first?initialPublic(viewerQuery()):call('public'+viewerQuery()));
   if(seq!==refreshSequence)return;
   if(viewerToken!==null){
    if(!data.expires||data.expires<=Date.now())return closeViewer('This link has expired. Ask for a new link.');
@@ -719,7 +739,7 @@ async function refreshViewer(){
  if(viewDeadline&&Date.now()>=viewDeadline)return closeViewer('This link has expired. Ask for a new link.');
  const previous=JSON.stringify(deployedContent);
  await refreshPublic();
- if(!viewerError&&JSON.stringify(deployedContent)!==previous)await render();
+ if(!viewerError&&!$('#credentials')&&JSON.stringify(deployedContent)!==previous)await render();
 }
 const connectionMessages={
  database:'New accounts require a Neon database connection on this deployment.',
@@ -834,7 +854,7 @@ const params=new URLSearchParams(location.search);
 viewerToken=params.has('view')?params.get('view'):null;
 if(viewerToken===null){
  try{
-  sessionInfo=await call('session');
+  sessionInfo=await initialSession();
   selectAccount(sessionInfo.scope);
   ownerBrowser=!!sessionInfo.owner;
   preview=sessionInfo.admin&&(location.hash==='#preview'||params.get('preview')==='1');
@@ -846,6 +866,8 @@ if(viewerToken===null){
    if(!location.hash)history.replaceState(null,'','#tools/today');
    await openPersonal();
    await startSync({snapshot:driveSnapshot,restore:restoreDrive,saved:async()=>{
+    // The initial restore also invokes saved(). Boot handles its first refresh.
+    if(booting)return;
     await refreshPublic();
     if(!$('#identityForm')&&!$('#modal').open&&!document.activeElement?.matches('input,textarea,[contenteditable]'))await render();
    }});
@@ -881,10 +903,25 @@ document.addEventListener('click',async e=>{
  e.preventDefault();
  try{await flushWorkspace();location.assign(link.href)}catch(error){toast(error.message)}
 });
-if(!sessionInfo.status||sessionInfo.admin)await refreshPublic();
+if(viewerToken===null&&!sessionInfo.status&&!sessionInfo.admin){
+ guestFrame=$('#startup');
+ showGuestRoute();
+}
+if(!sessionInfo.status||sessionInfo.admin)await refreshPublic(true);
 try{if(viewerToken===null&&!personal()&&!configured&&!deployedContent.unavailable&&!deployedContent.fromDrive){const r=await fetch('./published-content.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(d.format==='yash-public-content-v1'){for(const k of ['logs','notes','announcements'])if(Array.isArray(d[k]))deployedContent[k]=d[k].filter(x=>x&&typeof x.id==='string'&&x.published&&typeof x.published==='object');}}}}catch{}
 
-await render();
+// Do not replace a login form (or its typed values) when Drive responds.
+const keepLogin=guestFrame&&!!$('.sign-in');
+guestFrame=null;
+booting=false;
+if(keepLogin){
+ // Update only the public identity, leaving the form, focus and consent alone.
+ const person=identity(),brand=$('.topbar .brand');
+ if(brand)brand.innerHTML=badge(person)+'<b>'+esc(person.name)+'</b>';
+ const footer=$('#app .foot');
+ if(footer)footer.outerHTML=foot();
+ document.title=person.name+' — Personal Workspace';
+}else await render();
 
 let lastDate=new Date().toDateString();
 function refreshDay(){

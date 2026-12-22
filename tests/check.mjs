@@ -1,4 +1,5 @@
 import './privacy.test.mjs';
+import './startup.test.mjs';
 import {cleanProfile,safeType,profileFields} from '../dist/presentation.js';
 import {icon,silicon,shortcuts,meter} from '../dist/design.js';
 import fs from 'node:fs';

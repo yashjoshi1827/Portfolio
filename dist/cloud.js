@@ -1,8 +1,7 @@
-import {createClient} from './vendor/supabase.js';
 import {cloudConfig} from './cloud-config.js';
 import {stores,cleanRecord,acknowledge,mergeRemote} from './sync-core.js';
 export const configured=Boolean(cloudConfig.url&&cloudConfig.key);
-export const client=configured?createClient(cloudConfig.url,cloudConfig.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+export const client=configured?(await import('./vendor/supabase.js')).createClient(cloudConfig.url,cloudConfig.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 const BUCKET='portfolio-private';
 export const MAX_FILE=45*1024*1024;
 export async function ownerSession(){
