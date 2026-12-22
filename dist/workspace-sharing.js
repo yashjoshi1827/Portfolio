@@ -2,7 +2,56 @@ import {call,flushWorkspace} from './studio-sync.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
 
+export function credentials(session={}){
+ const reset=session.status==='reset',setup=reset||session.status==='setup';
+ const action=setup?'set-password':'password-login';
+ const login=esc(session.loginId);
+ return '<form id="credentials" method="post" action="/api/portfolio?action='+action+'" class="access-form" data-method="'+action+'">'+
+  '<label>Login ID<input name="loginId" value="'+login+'" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="4" maxlength="32" required '+(login?'readonly':'')+'></label>'+
+  (setup&&!reset?'<small>4–32 letters, digits, dots, dashes or underscores. Your ID stays the same after setup.</small>':'')+
+  '<label>'+(setup?'New password':'Password')+'<input name="password" type="password" autocomplete="'+(setup?'new-password':'current-password')+'" required maxlength="256" '+(setup?'minlength="15"':'')+'></label>'+
+  (setup?'<small>Use at least 15 characters. Leave your login ID out of the password.</small><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" required maxlength="256"></label>':'')+
+  '<p role="alert"></p><button class="button primary" type="submit">'+(setup?(reset?'Save new password':'Create login'):'Sign in')+'</button>'+
+  (setup?'':'<a class="text-link" href="/api/portfolio?action=recover">Forgot your ID or password? Verify with Google</a>')+'</form>';
+}
+function reload(path){
+ history.replaceState(null,'',path);
+ location.reload();
+}
+export function bindCredentials(){
+ const form=document.querySelector('#credentials');
+ if(!form)return;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const {loginId,password,confirm}=Object.fromEntries(new FormData(form));
+  const button=form.querySelector('button'),status=form.querySelector('[role=alert]');
+  button.disabled=true;
+  status.textContent='';
+  try{
+   if(confirm!==undefined&&password!==confirm)throw Error('The passwords do not match.');
+   const data=await call(form.dataset.method,'POST',{loginId,password});
+   if(data.loginId){
+    form.reset();
+    reload('/#workspace?login=created');
+   }else reload('/#tools/today');
+  }catch(error){status.textContent=error.message;button.disabled=false}
+ };
+}
 export function requestPage(session){
+ const extra={
+  setup:['Create your login','Your request is approved. Choose your login ID and password, then sign in to connect Drive.'],
+  reset:['Reset your password','Google verified your account. Set a new password, then sign in again.'],
+  password:['Member sign-in','Use your login ID and password to open your workspace.'],
+  paused:['Access paused','Contact the site owner to resume your access. Your Drive files are unchanged.'],
+  discontinued:['Access discontinued','Contact the site owner about reactivation. Your Drive files are unchanged.'],
+  deleting:['Removing access','Please sign out. Your Drive files will stay in your account.']
+ };
+ if(Object.hasOwn(extra,session.status)){
+  const [title,description]=extra[session.status];
+  return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+title+'</h1><strong>'+esc(session.email)+'</strong><p>'+description+'</p>'+
+   (['password','setup','reset'].includes(session.status)?credentials(session):'')+
+   '<button class="button quiet" data-action="studio-signout">Sign out</button></section></main>';
+ }
  const heading={pending:'Awaiting approval',declined:'Request declined',register:'Request access',connect:'Connect your Drive'};
  const descriptions={
   pending:'The site owner received your request. Check back here after approval.',
@@ -10,12 +59,13 @@ export function requestPage(session){
   register:'The site owner reviews your registered email, real name and display name. Only your display name appears on your viewer page.',
   connect:'Your account is approved. Connect the same Google account to save your projects, notes and files in your Drive.'
  };
- const action=session.status==='pending'?'<a class="button" href="/">Check status</a>':
+ const action=session.status==='pending'?'<a class="button" href="/api/portfolio?action=login">Verify again</a>':
   session.status==='connect'?'<a class="button primary" href="/api/portfolio?action=member-drive">Connect Google Drive</a>':
   '<form class="identity access-form" id="requestForm"><label>Real name<input name="realName" autocomplete="name" maxlength="100" required></label><label>Display name<input name="name" maxlength="65" required></label><button class="button primary">Send request</button><p role="alert"></p></form>';
  return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button></section></main>';
 }
 export function bindRequest(){
+ bindCredentials();
  const form=document.querySelector('#requestForm');
  if(!form)return;
  form.onsubmit=async event=>{
@@ -23,7 +73,7 @@ export function bindRequest(){
   form.querySelector('button').disabled=true;
   try{
    await call('request-access','POST',Object.fromEntries(new FormData(form)));
-   location.replace('/');
+   reload('/#workspace');
   }catch(error){
    form.querySelector('[role=alert]').textContent=error.message;
    form.querySelector('button').disabled=false;
@@ -57,15 +107,27 @@ export function bindShare(){
  };
 }
 export function registerPanel(){
- return '<section class="register panel"><div class="eyebrow">Personal Workspace WEBAPP · Owner only</div><h2>Access & note requests</h2><div id="ownerRegister" aria-live="polite">Loading the register…</div></section>';
+ return '<section class="register panel"><div class="eyebrow">Personal Workspace WEBAPP · Owner only</div><h2>Members &amp; note requests</h2><div id="ownerRegister" aria-live="polite">Loading the register…</div></section>';
 }
 export async function bindRegister(modal){
  const host=document.querySelector('#ownerRegister');
  if(!host)return;
  try{
-  const {users,reviews}=await call('register');
+  const {users,reviews,mailEnabled}=await call('register');
   const controls=(kind,i)=>['approved','declined'].map(d=>'<button class="button small '+(d==='approved'?'primary':'quiet')+'" data-review="'+kind+'" data-index="'+i+'" data-choice="'+d+'">'+(d==='approved'?'Approve':'Decline')+'</button>').join('');
-  const rows=users.map((u,i)=>'<tr><td>'+esc(u.realName)+'</td><td>'+esc(u.email)+'</td><td>'+esc(u.name)+'</td><td>'+esc(u.status)+'</td><td>'+(u.status==='pending'?controls('account',i):'')+'</td></tr>');
+  const rows=users.map((u,i)=>{
+   const button=(op,label)=>'<button class="button small" data-manage="'+op+'" data-index="'+i+'">'+label+'</button>';
+   const active=['approved','paused','discontinued'].includes(u.status);
+   const actions=(u.status==='pending'?controls('account',i):'')+(active?
+    (u.status==='approved'?button('pause','Pause'):button('resume','Reactivate'))+
+    (u.status!=='discontinued'?button('discontinue','Discontinue'):'')+
+    button('reset','Require password reset')+button('payment','Email payment request'):'')+
+    button('delete',u.status==='deleting'?'Retry deletion':'Delete');
+   return '<article class="member-line"><div><strong>'+esc(u.realName)+'</strong> <span class="note-status">'+esc(u.status)+'</span>'+
+    '<p>'+esc(u.email)+' · Display name '+esc(u.name)+'</p>'+
+    (u.payment?'<small>Last request accepted by Resend · ₹'+esc(u.payment.amount)+' · Due '+esc(u.payment.due)+' · '+esc(time(u.payment.at))+'</small>':'')+
+    '</div><div class="actions">'+actions+'</div></article>';
+  });
   const notes=reviews.map((r,i)=>{
    const applicant=users.find(u=>u.id===r.account);
    const params=new URLSearchParams({action:'review-open',account:r.account,kind:r.kind,id:r.id,fingerprint:r.fingerprint});
@@ -73,13 +135,27 @@ export async function bindRegister(modal){
    return '<div class="review-row"><div><strong>'+esc(r.title)+'</strong><p>'+esc(applicant?.name)+' · '+esc(applicant?.email)+'</p></div><div class="actions">'+open+controls('note',i)+'</div></div>';
   });
   host.innerHTML='<h3>Notes awaiting review ('+notes.length+')</h3>'+notes.join('')+'<h3>Registered users ('+rows.length+')</h3>'+
-   (rows.length?'<div class="table-scroll"><table><thead><tr><th>Real name</th><th>Registered email</th><th>Display name</th><th>Status</th><th>Review</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p>New account requests will appear here.</p>')+'<p role="alert"></p>';
+   (rows.length?rows.join(''):'<p>New account requests will appear here.</p>')+'<p role="alert"></p>';
   host.onclick=async e=>{
    const button=e.target.closest('button');
    if(!button)return;
    button.disabled=true;
    try{
     const d=button.dataset;
+    if(d.manage){
+     const u=users[Number(d.index)],op=d.manage;
+     if(op==='payment')return paymentForm(modal,u,mailEnabled);
+     const explain={
+      delete:'Delete the login, Drive connection, register entry and note approvals? The member keeps their own Drive files. A new request will require approval.',
+      pause:'Pause access until you reactivate this member? Existing sessions and viewer links will stop working.',
+      discontinue:'Discontinue access and keep this entry for future reactivation? Existing sessions and viewer links will stop working.',
+      resume:'Reactivate access? The member will need to sign in again.',
+      reset:'Invalidate the password and all sign-ins? The member will need to verify with Google and set a new password.'
+     };
+     if(!confirm(u.email+'\\n\\n'+explain[op]))return;
+     await call('manage-account','POST',{id:u.id,operation:op});
+     return await bindRegister(modal);
+    }
     if(d.read!==undefined){
      const {account,id,kind,fingerprint}=reviews[Number(d.read)];
      const data=await call('review-open&'+new URLSearchParams({account,id,kind,fingerprint}));
@@ -94,6 +170,31 @@ export async function bindRegister(modal){
    finally{button.disabled=false}
   };
  }catch(error){host.textContent=error.message}
+}
+
+function paymentForm(modal,user,enabled){
+ if(!enabled)return modal('Email setup required','<p>Set RESEND_API_KEY and PAYMENT_FROM_EMAIL in the Vercel project. Use an address on your verified sending domain and redeploy.</p>');
+ modal('Email payment request','<form class="access-form" id="paymentRequest"><p>To <b>'+esc(user.email)+'</b></p>'+
+  '<label>Amount (₹)<input type="number" name="amount" min="0.01" max="9999999.99" step="0.01" required></label>'+
+  '<label>Due date<input name="due" type="date" required></label>'+
+  '<label>Payment link<input name="url" type="url" placeholder="https://" maxlength="1500" required></label>'+
+  '<small>Use your payment provider’s HTTPS link. Check payment separately before changing access.</small>'+
+  '<p role="status"></p><button type="submit" class="button primary">Send payment email</button></form>');
+ const form=document.querySelector('#paymentRequest'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const data=Object.fromEntries(new FormData(form));
+  if(!confirm('Email a request for ₹'+data.amount+' to '+user.email+'?'))return;
+  button.disabled=true;
+  status.textContent='Sending…';
+  try{
+   const result=await call('payment-request','POST',{id:user.id,...data});
+   status.textContent=result.unrecorded?'Resend accepted the email. The register could not be updated. Check Resend before retrying.':
+    result.duplicate?'Already requested in the last 24 hours. No second email was sent.':'Resend accepted the request. Check delivery in Resend.';
+   button.hidden=true;
+   await bindRegister(modal);
+  }catch(error){button.disabled=false;status.textContent=error.message}
+ };
 }
 
 export function noteLibrary(items,url){

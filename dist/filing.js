@@ -1,3 +1,4 @@
+import {projectAreas,isProjectArea} from './project-sections.js';
 import {projects} from './data.js';
 const builtins=projects.map(p=>({id:p.id,name:p.name,kind:'Projects',parent:'',domain:''}));
 export function groups(tracker,includeRemoved=false){
@@ -62,6 +63,7 @@ export function folderPath(file,tracker){
   const month=/^\d{4}-\d\d-\d\d$/.test(file.noteDate)?file.noteDate.slice(0,7):null;
   return month?[...base,'Daily notes',month]:[...base,'Reference notes'];
  }
+ if((kind==='Projects'||file.project)&&isProjectArea(file.projectArea))return [...base,projectAreas[file.projectArea].folder];
  if(kind==='Projects'||file.project)return [...base,type==='PDFs'?'Reports':type==='Documents'?'Notes and files':type];
  if(kind==='Study Material')return [...base,type==='PDFs'?'Papers':type];
  if(kind==='Software')return [...base,type];

@@ -1,7 +1,7 @@
-const CACHE='yash-review-workspace-35';
+const CACHE='yash-review-workspace-37';
 const ASSETS=[
  "./",
- "./app.js","./workspace-sharing.js","./presentation.js","./showcase.css",
+ "./app.js","./project-sections.js","./project-panel.js","./workspace-sharing.js","./presentation.js","./showcase.css",
  "./layout.css","./appearance.css","./theme.js","./scan.js",
  "./cloud-config.js",
  "./cloud.js",

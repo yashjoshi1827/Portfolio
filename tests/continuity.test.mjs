@@ -1,3 +1,5 @@
+import {projectAreas,projectArea,acceptsProjectFile,projectMime} from '../dist/project-sections.js';
+import {projectExhibits} from '../dist/project-panel.js';
 import assert from 'node:assert/strict';
 import {Writable} from 'node:stream';
 import handler,{published} from '../api/portfolio.js';
@@ -126,3 +128,35 @@ changeGroup(tracker,'prototype',{removed:false});
 assert.equal(published(snapshot).logs[0].published.title,'Progress');
 assert.equal(published(snapshot).gallery[0].id,'video');
 console.log('Passed project visibility, archive, restore, linked journals, unit order and subject moves.');
+
+const assets={reports:'plan.pdf',schematics:'control.kicad_sch',code:'firmware.ino',simulations:'test.slx',video:'demo.webm',other:'BOM.zip'};
+const workspace={tracker:{personal:true,groups:[{id:'rover',name:'Rover',kind:'Projects',listed:true}]},index:[],records:{files:[]}};
+for(const [area,name] of Object.entries(assets)){
+ const f={name,id:area,project:'rover',type:projectMime({name}),projectDetail:'private observation',reportStatus:'submitted',revisionLabel:'private rev'};
+ assert.equal(projectArea(f),area);
+ f.projectArea=area;
+ assert(acceptsProjectFile(area,f));
+ assert.deepEqual(folderPath(f,workspace.tracker),['Projects','Rover',projectAreas[area].folder]);
+ workspace.records.files.push(f);
+ workspace.index.push({id:f.id,fileId:'private-'+area});
+}
+assert(!acceptsProjectFile('reports',{name:'firmware.ino'}));
+assert(!acceptsProjectFile('video',{name:'image.png'}));
+assert.equal(projectArea({projectArea:'schematics',name:'plan.pdf'}),'schematics');
+assert.deepEqual(published(workspace).gallery,[]);
+for(const f of workspace.records.files)f.shared=true;
+const shared=published(workspace);
+assert.deepEqual(shared.gallery.map(x=>x.projectArea).sort(),['code','reports','video']);
+assert(!/private|submitted|revisionLabel|projectDetail/.test(JSON.stringify(shared)));
+const markup=projectExhibits('rover',shared.gallery,(action,id)=>action+'?id='+id);
+assert.match(markup,/Reports/);
+assert.match(markup,/Video journal/);
+assert.match(markup,/media\?id=video/);
+assert.equal(projectExhibits('other',shared.gallery,()=>''),'');
+workspace.records.files[0].shared=false;
+assert(!published(workspace).gallery.some(f=>f.id==='reports'));
+workspace.tracker.groups[0].listed=false;
+assert(published(workspace).gallery.every(f=>!f.project));
+workspace.tracker.groups[0].removed=true;
+assert.equal(published(workspace).gallery.length,0);
+console.log('Project grouping, private reports, Drive filing, source files and viewer sharing passed.');

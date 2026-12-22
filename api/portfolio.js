@@ -1,3 +1,5 @@
+import {passwordLogin,setPassword,manageAccount} from '../lib/workspace-login.js';
+import {emailPayment,mailEnabled} from '../lib/payment-request.js';
 import {profile} from '../dist/data.js';
 import {validate} from '../dist/quest-model.js';
 import {fail,ownerEmail as owner,issueViewer,readViewer,googleIdentity,saveLogin,loginRecord,memberAccess,readDocument,writeDocument,register,memberRecord,requestAccess,decideAccount,visibleRegister,createWorkspace,checkMemberFiles} from '../lib/workspace-access.js';
@@ -78,7 +80,9 @@ export default async function handler(req,res){
  const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(v=>v.trim().split('=')));
  const admin=valid(cookies.admin,'admin')||valid(cookies.admin,'companion')||valid((req.headers.authorization||'').replace(/^Bearer /,''),'phone');
  const memberType=cookies.admin?.split('.')[0];
- const member=/^member-[a-f0-9]{64}$/.test(memberType)&&valid(cookies.admin,memberType)?memberType.slice(7):null;
+ const ticket=/^member-([a-f0-9]{64})-([a-f0-9]{32})-([gpr])$/.exec(memberType);
+ const member=ticket&&valid(cookies.admin,memberType)?ticket[1]:null;
+ const mode=member&&ticket[3];
  const recovery=valid(cookies.admin,'admin')&&cookies.drive_repair!==config.DRIVE_RECONNECT?cookies.drive_repair:undefined;
  const origin=config.PORTFOLIO_ORIGIN?.trim().replace(/\/+$/,''),callback=origin+'/api/portfolio?action=callback';
  try{
@@ -95,25 +99,78 @@ export default async function handler(req,res){
  if(hasLink&&!publicGet)throw fail(403,'Viewer links are read-only.');
  const view=hasLink?readViewer(req.query.view):null;
  if(req.headers['x-workspace']&&req.headers['x-workspace']!==scope)throw fail(401,'The account changed. Sign in again.');
- if(action==='session'&&method==='GET'){
-  if(!member)return res.json({admin,owner:adminSession,scope:admin?'owner':null,configured:Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT))});
-  const [registry,login,watermark]=await Promise.all([directory(),loginRecord(member),ownerName()]);
-  const row=registry.users.find(r=>r.id===member);
-  const approved=row?.status==='approved';
-  const connected=approved&&!!row.stateId&&!!login.google_credential;
-  return res.json({admin:connected,owner:false,scope:member,watermark,email:login.email,name:row?.name,
-   status:connected?'active':approved?'connect':row?.status||'register'});
+ const configured=Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT));
+ const passwordEnabled=!!(configured&&config.DATABASE_URL&&config.SESSION_SECRET?.length>=32);
+ const memberCookie=(id,generation,kind)=>{
+  const age=kind==='p'?43200:900;
+  return cookie('admin',sign(['member',id,generation,kind].join('-'),age*1000),age);
+ };
+ if(['password-login','set-password','manage-account','payment-request'].includes(action)){
+  if(method!=='POST'||!origin||req.headers.origin!==origin)throw fail(403,'Open the site in your browser and try again.');
+  if(action==='password-login'){
+   if(!passwordEnabled)throw fail(503,'Password sign-in is not configured.');
+   const login=await passwordLogin(req.body||{},req);
+   memberRecord(await directory(),login.id);
+   res.setHeader('Set-Cookie',[memberCookie(login.id,login.generation,'p'),cookie('drive_repair','',0),cookie('oauth','',0)]);
+   return res.json({ok:true});
+  }
+  if(action!=='set-password'){
+   if(!adminSession)throw fail(403,'Only the signed-in site owner can manage accounts.');
+   if(action==='payment-request')return res.json(await emailPayment(directory,req.body||{}));
+   await manageAccount(directory,req.body||{});
+   return res.json({ok:true});
+  }
  }
- if(action==='watermark'&&method==='GET'&&member)return res.json({watermark:await ownerName()});
+ let login;
+ const checkLogin=async()=>{
+  if(!member)throw fail(401,'Sign in again.');
+  login??=await loginRecord(member);
+  if(login.generation!==ticket[2]||login.email===owner||(mode==='p'&&!Number(login.ready)))throw fail(401,'Please sign in again.');
+  return login;
+ };
+ const requirePassword=async()=>{
+  await checkLogin();
+  if(mode!=='p')throw fail(403,'Sign in with your login ID and password first.');
+ };
+ if(action==='session'&&method==='GET'){
+  const signedOut={admin,owner:adminSession,scope:admin?'owner':null,configured,passwordEnabled};
+  if(!member)return res.json(signedOut);
+  try{await checkLogin()}catch(error){
+   if(error.status!==401)throw error;
+   res.setHeader('Set-Cookie',cookie('admin','',0));
+   return res.json({...signedOut,admin:false,owner:false,scope:null});
+  }
+  const [registry,watermark]=await Promise.all([directory(),ownerName()]);
+  const row=registry.users.find(r=>r.id===member);
+  const connected=row?.status==='approved'&&mode==='p'&&!!row.stateId&&!!login.google_credential;
+  const setup=!login.login_id?'setup':mode==='r'||!Number(login.ready)?'reset':'password';
+  const status=row?.status!=='approved'?row?.status||'register':mode!=='p'?setup:connected?'active':'connect';
+  return res.json({admin:connected,owner:false,scope:member,watermark,email:login.email,name:row?.name,
+   loginId:login.login_id,status,passwordEnabled});
+ }
+ if(action==='set-password'){
+  await checkLogin();
+  if(!['g','r'].includes(mode)||mode==='g'&&Number(login.ready))throw fail(403,'Verify with Google to reset your password.');
+  memberRecord(await directory(),member);
+  const result=await setPassword(member,login,req.body||{});
+  res.setHeader('Set-Cookie',cookie('admin','',0));
+  return res.json(result);
+ }
+ if(action==='watermark'&&method==='GET'&&member){
+  await requirePassword();
+  memberRecord(await directory(),member);
+  return res.json({watermark:await ownerName()});
+ }
  if(action==='request-access'&&method==='POST'){
   if(!member||req.headers.origin!==origin)throw fail(403,'Sign in with Google first.');
-  const login=await loginRecord(member);
+  await checkLogin();
   await directory(reg=>requestAccess(reg,member,login.email,req.body||{}));
   return res.json({ok:true});
  }
  if(['register','review-account','review-note','review-open'].includes(action)){
   if(!adminSession)throw fail(403,'Only the website owner can review requests.');
-  if(action==='register'&&method==='GET')return res.json(visibleRegister(await directory()));
+  if(action==='register'&&method==='GET')return res.json({...visibleRegister(await directory()),mailEnabled:mailEnabled()});
+  if(method!=='GET'&&req.headers.origin!==origin)throw fail(403,'Invalid origin.');
   if(action==='review-account'&&method==='POST'){
    await directory(reg=>decideAccount(reg,req.body||{}));
    return res.json({ok:true});
@@ -145,15 +202,15 @@ export default async function handler(req,res){
   }
   throw fail(405,'Unsupported method.');
  }
- if(['login','folders','member-drive'].includes(action)&&method==='GET'){
+ if(['login','recover','folders','member-drive'].includes(action)&&method==='GET'){
   const folders=action==='folders',connect=action==='member-drive';
   if(origin&&req.headers.host&&req.headers.host!==new URL(origin).host)return res.redirect(302,origin+'/api/portfolio?action='+action);
   if(!origin||!config.GOOGLE_CLIENT_ID)throw fail(503,'Configure Google sign-in first.');
   if(connect){
-   if(!member)throw fail(401,'Sign in again.');
+   await requirePassword();
    memberRecord(await directory(),member);
   }
-  const state=sign(connect?'connect-'+member:folders?'folders':'state',600000);
+  const state=sign(connect?'connect-'+memberType:folders?'folders':action==='recover'?'recover':'state',600000);
   res.setHeader('Set-Cookie',cookie('oauth',state,600));
   const options={client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',state,
     scope:folders||connect?'openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata':'openid email',
@@ -166,10 +223,11 @@ export default async function handler(req,res){
  }
  if(action==='callback'&&method==='GET'){
   const folders=valid(req.query.state,'folders');
-  const connect=member&&valid(req.query.state,'connect-'+member);
+  const connect=member&&mode==='p'&&valid(req.query.state,'connect-'+memberType);
+  const recovering=valid(req.query.state,'recover');
   const landing=reason=>res.redirect(303,origin+'/#workspace/settings?drive='+reason);
   res.setHeader('Referrer-Policy','no-referrer');
-  if((!folders&&!connect&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)return landing('timeout');
+  if((!folders&&!connect&&!recovering&&!valid(req.query.state,'state'))||cookies.oauth!==req.query.state)return landing('timeout');
   res.setHeader('Set-Cookie',cookie('oauth','',0));
   if(req.query.error||!req.query.code)return landing('cancelled');
   try{
@@ -177,6 +235,7 @@ export default async function handler(req,res){
    if(!folders){
     const who=await googleIdentity(data.access_token);
     if(connect){
+     await requirePassword();
      if(who.id!==member||who.email===owner)return landing('identity');
      const row=memberRecord(await directory(),member);
      const scopes=(data.scope||'').split(' ');
@@ -189,16 +248,18 @@ export default async function handler(req,res){
      // Owner access and recovery must keep working during an outage of the new login store.
      if(config.DATABASE_URL)try{await saveLogin(who)}catch{console.warn('Owner login history could not be refreshed.')}
     }else{
-     await saveLogin(who);
      const existing=(await directory()).users.find(row=>row.id===who.id);
+     if(existing?.status==='deleting')return landing('cancelled');
+     await saveLogin(who);
      if(existing&&existing.email!==who.email)await directory(reg=>{
       const row=reg.users.find(u=>u.id===who.id);
       if(!row||row.email===who.email)return false;
       row.email=who.email;
      });
     }
-    const type=who.email===owner?'admin':'member-'+who.id;
-    res.setHeader('Set-Cookie',[cookie('oauth','',0),cookie('admin',sign(type,43200000),43200),cookie('drive_repair','',0)]);
+    const authCookie=who.email===owner?cookie('admin',sign('admin',43200000),43200):
+     memberCookie(who.id,connect?ticket[2]:(await loginRecord(who.id)).generation,connect?'p':recovering?'r':'g');
+    res.setHeader('Set-Cookie',[cookie('oauth','',0),authCookie,cookie('drive_repair','',0)]);
     return res.redirect(303,origin+'/#tools/today');
    }
    await verifyOwner(data.access_token);
@@ -246,12 +307,14 @@ export default async function handler(req,res){
  if(publicGet&&req.query.mine&&!admin&&!member)throw fail(401,'Sign in to preview this workspace.');
  const account=view?.account||(publicGet&&!req.query.mine?'owner':scope);
  const personal=account!=='owner';
+ if(personal&&!view)await requirePassword();
  const registry=personal?await directory():null;
  const row=personal?memberRecord(registry,account):null;
+ if(personal&&view&&(view.version||'')!==(row.shareVersion||''))throw fail(410,'This viewer link was revoked.');
  if(personal&&!row.stateId)throw fail(403,'Connect your Google Drive first.');
  if(action==='viewer-link'&&method==='POST'){
   if(!adminSession&&!member)throw fail(403,'Sign in through your browser to share.');
-  return res.json(issueViewer(account,origin));
+  return res.json(issueViewer(account,origin,row?.shareVersion));
  }
  if(action==='mobile'&&method==='GET'){
   const key=(req.headers.authorization||'').replace(/^Bearer /,'');if(!valid(key,'phone'))throw fail(401,'Pair this device first.');
@@ -320,6 +383,10 @@ export default async function handler(req,res){
  if(method==='PUT'&&action==='state'){
   const {state,revision}=req.body||{};
   if(!revision||revision==='*'||!/^"[^"]+"$/.test(revision)||state?.version!==1||!Array.isArray(state.index)||!Array.isArray(state.tracker?.habits)||!['files','notes','goals','logs','announcements'].every(k=>Array.isArray(state.records?.[k])))throw fail(400,'Invalid workspace or revision.');
+  const previous=personal||state.tracker.tasks===undefined?await latest():null;
+  if(previous&&previous.revision!==revision)throw fail(409,'The workspace changed. Reload the latest save.');
+  // Earlier Android clients may omit tasks when updating an unrelated field.
+  if(state.tracker.tasks===undefined&&previous?.state.tracker?.tasks)state.tracker.tasks=previous.state.tracker.tasks;
   if(personal){
    state.tracker=validate({...state.tracker,personal:true});
    if(!state.tracker.profile?.name)throw fail(400,'A display name is required.');
@@ -330,8 +397,6 @@ export default async function handler(req,res){
      ids.add(item.id);
     }
    }
-   const previous=await latest();
-   if(previous.revision!==revision)throw fail(409,'The workspace changed. Reload the latest save.');
    await checkMemberFiles(access,id,state,previous.state);
   }
   const savedRevision=await writeDocument(access,id,revision,state);

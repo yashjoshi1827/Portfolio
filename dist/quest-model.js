@@ -14,10 +14,11 @@ export const checked=(h,k)=>h.checks[start(h.freq,k)];
 export const rate=(n,total)=>total?Math.round(100*n/total):0;
 export function seed(today=key()){
  const rows=[['revise','Revise one ECE concept'],['walk','Take a 20-minute walk'],['build','Spend 25 minutes building'],['write','Write a journal entry'],['lab','Document a lab result']];
- return {version:1,groups:[],habits:rows.map(([id,name])=>({id,name,category:'Others',freq:id==='lab'?'weekly':'daily',start:today,archived:'',checks:{}}))};
+ return {version:1,groups:[],tasks:[],habits:rows.map(([id,name])=>({id,name,category:'Others',freq:id==='lab'?'weekly':'daily',start:today,archived:'',checks:{}}))};
 }
 export function normalize(s,today=key()){
  s.groups??=[];
+ s.tasks??=[];
  for(const h of s.habits){
   if(!categories.includes(h.category)||(!h.link&&['Projects','Notes','Software'].includes(h.category)))h.category='Others';
   if(h.freq==='monthly'&&!h.archived)h.archived=h.start>today?h.start:Object.values(h.checks).includes(today)?shift(today,1):today;
@@ -46,17 +47,58 @@ export function usable(h,p,today){const a=[start(h.freq,p),h.start].sort().at(-1
 export function toggle(s,id,k,today=key()){const h=s.habits.find(h=>h.id===id);if(!h||!active(h,k)||k>today)throw Error('This date is outside the habit’s schedule.');const p=start(h.freq,k);if(h.checks[p])delete h.checks[p];else h.checks[p]=k;}
 export function results(h,first,last){let due=0,done=0;const until=h.archived&&h.archived<=last?shift(h.archived,-1):last;for(let d=first>h.start?first:h.start;d<=until;d=shift(end(h.freq,d),1)){due++;if(checked(h,d))done++}return {h,done,due,pct:rate(done,due)}}
 export const validDate=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&key(date(k))===k;
+// A task spans local calendar days through its completion. There is one record
+// even after several days offline. Checking it today cannot rewrite yesterday.
+export const tasksFor=(s,day)=>(s.tasks||[]).filter(t=>t.start<=day&&(!t.done||day<=t.done)&&(!t.removed||day<t.removed));
+export function dailyScore(s,day,{weekly=true}={}){
+ const rows=s.habits.filter(h=>active(h,day)&&(h.freq==='daily'||weekly&&h.freq==='weekly'));
+ const tasks=tasksFor(s,day);
+ const total=rows.length+tasks.length;
+ const done=rows.filter(h=>checked(h,day)).length+tasks.filter(t=>t.done===day).length;
+ return {total,done,pct:rate(done,total)};
+}
+export function updateTask(s,op,{id,name}={},today=key()){
+ s.tasks??=[];
+ if(!validDate(today))throw Error('Choose a valid day.');
+ if(['add','rename'].includes(op)){
+  name=String(name??'').trim();
+  if(!name||name.length>160)throw Error('Enter a task of up to 160 characters.');
+ }
+ if(op==='add'){
+  if(s.tasks.length>=15000)throw Error('Task storage is full. Export your backup before removing old tasks.');
+  s.tasks.push({id:crypto.randomUUID(),name,start:today,done:''});
+  return;
+ }
+ const task=tasksFor(s,today).find(t=>t.id===id);
+ if(!task||task.done&&task.done!==today)throw Error('This task has changed. Refresh the list.');
+ if(op==='toggle')task.done=task.done?'':today;
+ else if(op==='rename')task.name=name;
+ else if(op==='remove'){
+  if(task.start===today)s.tasks=s.tasks.filter(t=>t.id!==id);
+  else {task.removed=today;task.done=''}
+ }else throw Error('Unknown task action.');
+}
 export function validate(s) {
  const bad=()=>{throw Error('Choose a valid habit tracker backup.')},ids=new Set();
  if(s?.version!==1||!Array.isArray(s.habits)||s.habits.length>1500)bad();
  if(s.groups&&!Array.isArray(s.groups))bad();
+ if(s.tasks!==undefined&&(!Array.isArray(s.tasks)||s.tasks.length>15000))bad();
+ const taskIds=new Set();
+ const tasks=(s.tasks||[]).map(t=>{
+  if(!t||typeof t.id!=='string'||!/^[\w-]{1,90}$/.test(t.id)||taskIds.has(t.id)||
+     typeof t.name!=='string'||!t.name.trim()||t.name.length>160||!validDate(t.start)||
+     (t.done!==''&&(!validDate(t.done)||t.done<t.start))||
+     (t.removed!==undefined&&(!validDate(t.removed)||t.removed<=t.start||t.done)))bad();
+  taskIds.add(t.id);
+  return {id:t.id,name:t.name.trim(),start:t.start,done:t.done,...(t.removed?{removed:t.removed}:{})};
+ });
  const groups=(s.groups||[]).map(g=>{
   if(!g||!['Projects','Notes','Software','Study Material'].includes(g.kind)||typeof g.id!=='string'||!/^[\w-]{1,90}$/.test(g.id)||typeof g.name!=='string'||!g.name.trim()||g.name.length>100)bad();
   return {id:g.id,kind:g.kind,name:g.name,parent:String(g.parent||''),domain:String(g.domain||''),
    ...(Number.isSafeInteger(g.rank)&&g.rank>=0?{rank:g.rank}:{}),...(g.removed===true?{removed:true}:{}),
    ...(typeof g.listed==='boolean'?{listed:g.listed}:{}),...(typeof g.summary==='string'?{summary:g.summary.slice(0,650)}:{})};
  });
- return normalize({groups,...(s.personal?{personal:true}:{}),...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
+ return normalize({groups,tasks,...(s.personal?{personal:true}:{}),...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
   if(!h||typeof h.id!=='string'||!/^[\w-]{1,90}$/.test(h.id)||ids.has(h.id)||typeof h.name!=='string'||!h.name.trim()||h.name.length>80||!categories.concat(['Learning','Wellbeing','Personal']).includes(h.category)||!periods.concat('monthly').includes(h.freq)||!validDate(h.start)||!(h.archived===''||validDate(h.archived)&&h.archived>=h.start)||!h.checks||typeof h.checks!=='object'||Array.isArray(h.checks))bad();
   if(h.target!=null&&(!Number.isInteger(h.target)||h.target<1||h.target>31||h.freq!=='daily'))bad();
   ids.add(h.id);for(const [p,v] of Object.entries(h.checks))if(!validDate(v)||v<h.start||(h.archived&&v>=h.archived)||p!==start(h.freq,v))bad();
@@ -65,7 +107,7 @@ export function validate(s) {
 }
 let opened,personalDiary;
 export function usePersonalDiary(){
- personalDiary={version:1,personal:true,profile:{},groups:[],habits:[]};
+ personalDiary={version:1,personal:true,profile:{},groups:[],tasks:[],habits:[]};
 }
 export async function transact(change){
  if(personalDiary){

@@ -1,7 +1,8 @@
+import {projectPanel,bindProject} from './project-panel.js';
 import {attachScanner} from './scan.js';
 import {icon,meter} from './design.js';
 import {toolsMenu,sectionPath} from './tool-routes.js';
-import {categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
+import {tasksFor,dailyScore,updateTask,categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
 import {groups,locationFor,changeGroup,isBuiltIn,reorderGroup} from './filing.js';
 import {syncStatus} from './studio-sync.js';
 
@@ -25,29 +26,54 @@ function track(n,total){
 function title(text,action='',group='Productivity'){
  return '<div class="page-heading d-head"><div><div class="eyebrow">'+group+'</div><h1>'+text+'</h1></div>'+action+'</div>';
 }
+function taskPanel(s,today){
+ const tasks=tasksFor(s,today).sort((a,b)=>Number(!!a.done)-Number(!!b.done)||a.start.localeCompare(b.start));
+ const completed=tasks.filter(t=>t.done===today).length;
+ const rows=tasks.map(t=>{
+  const done=t.done===today;
+  return '<div class="habit task-row"><button class="cell" aria-label="'+esc(t.name)+'" aria-pressed="'+done+'" data-task="'+t.id+'">'+(done?icon('check',19):'')+'</button>'+
+   '<div><strong>'+esc(t.name)+'</strong>'+(t.start<today?'<small>Carried from '+stamp(t.start)+'</small>':'')+'</div>'+
+   '<button data-edit-task="'+t.id+'" aria-label="Edit '+esc(t.name)+'">Edit</button></div>';
+ }).join('');
+ return '<section class="d-block task-panel"><div class="d-head"><h2>Daily to-do list</h2><small>'+completed+' of '+tasks.length+' tasks complete</small></div>'+
+  '<form id="taskEntry"><input name="name" aria-label="New task" maxlength="160" placeholder="What needs doing today?" autocomplete="off" required><button type="submit" class="primary">'+icon('plus',16)+'Add task</button></form>'+
+  '<p>Each task counts as one habit. Unfinished tasks carry over to the next day.</p>'+rows+'</section>';
+}
+function editTask(ctx,t){
+ const form=showForm(ctx,'Edit task','<label>Task<input name="name" value="'+esc(t.name)+'" maxlength="160" required></label><button type="button" data-delete-task>Remove task</button>','Save task',
+  values=>transact(s=>updateTask(s,'rename',{id:t.id,name:values.name})));
+ form.querySelector('[data-delete-task]').onclick=async()=>{
+  if(!confirm('Remove this task from today and future days?'))return;
+  try{
+   await transact(s=>updateTask(s,'remove',t));
+   ctx.close();await ctx.render();
+  }catch(error){form.querySelector('[role=alert]').textContent=error.message}
+ };
+}
 function summary(s,today){
  const live=s.habits.filter(h=>isLive(h,today));
  const week=start('weekly',today);
  const days=range(7,i=>shift(week,i));
  const weekTotals=range(7,i=>{
   const date=days[i];
-  const rows=s.habits.filter(h=>h.freq==='daily'&&active(h,date));
-  return {date,total:rows.length,count:rows.filter(h=>checked(h,date)).length};
+  const {total,done}=dailyScore(s,date,{weekly:false});
+  return {date,total,count:done};
  });
- const done=live.filter(h=>checked(h,today)).length;
+ const {done,total,pct}=dailyScore(s,today);
  return title('Habits',newButton)+
  `<section class="d-overview">
-   <div class="overview-score">${meter(rate(done,live.length))}
+   <div class="overview-score">${meter(pct)}
     <div><div class="meta-label">${fmt(today,{weekday:'long',day:'numeric',month:'short'})}</div>
-     <h2>${done} <span>of</span> ${live.length} <span>complete</span></h2>
+     <h2>${done} <span>of</span> ${total} <span>complete</span></h2>
+     ${track(done,total)}
      <a href="#tools/insights">View progress ${icon('right',15)}</a></div>
    </div>
-   <div class="week-summary"><div class="meta-label">Daily habits <span>This week</span></div>
-    <div class="weekbars" aria-label="Daily habits this week">${weekTotals.map(({date,total,count})=>
+   <div class="week-summary"><div class="meta-label">Daily habits + tasks <span>This week</span></div>
+    <div class="weekbars" aria-label="Daily habits and tasks this week">${weekTotals.map(({date,total,count})=>
      `<div class="${date===today?'current':date>today?'future':''}" title="${stamp(date)} · ${date>today?'Upcoming':count+' of '+total}">
        <b>${date>today?'':count}</b><div><i style="height:${rate(count,total)}%"></i></div>${fmt(date,{weekday:'short'})}</div>`).join('')}</div>
    </div>
- </section><div class="schedule">`+
+ </section>${taskPanel(s,today)}<div class="schedule">`+
  ['daily','weekly'].map(freq=>{
  const rows=live.filter(h=>h.freq===freq);
  return '<section class="d-block"><div class="d-head"><h2>'+(freq==='daily'?'Today':'This week')+'</h2><small>'+rows.filter(h=>checked(h,today)).length+' of '+rows.length+'</small></div>'+
@@ -86,9 +112,14 @@ function progress(s,today){
    const result=results(h,day,last);
    due+=result.due;done+=result.done;
   }
+  for(let date=day;date<=last;date=shift(date,1)){
+   const tasks=tasksFor(s,date);
+   due+=tasks.length;
+   done+=tasks.filter(t=>t.done===date).length;
+  }
   return {day,due,done};
  });
- return title('Progress','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+'<section class="d-block"><h2>Last eight weeks</h2><p>Each daily or weekly period counts once while its habit is active.</p><div class="weekbars large">'+history.map(({day,due,done})=>'<div title="'+done+' of '+due+'"><b>'+(due?rate(done,due)+'%':'—')+'</b><div><i style="height:'+rate(done,due)+'%"></i></div>'+short(day)+'</div>').join('')+'</div></section>'+
+ return title('Progress','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+'<section class="d-block"><h2>Last eight weeks</h2><p>Each habit counts once per period. Each to-do counts once per day until finished, with credit on its completion day.</p><div class="weekbars large">'+history.map(({day,due,done})=>'<div title="'+done+' of '+due+'"><b>'+(due?rate(done,due)+'%':'—')+'</b><div><i style="height:'+rate(done,due)+'%"></i></div>'+short(day)+'</div>').join('')+'</div></section>'+
  [false,true].map(stopped=>{
  const rows=s.habits.filter(h=>!!(h.archived||h.stopped)===stopped);
  return '<section class="d-block"><h2>'+(stopped?'Discontinued':'Active habits')+'</h2>'+(rows.map(h=>{
@@ -219,7 +250,7 @@ function library(ctx,s,page,id){
  const ready=current&&(!childLabel[kind]||current.parent)||kind==='Articles';
  const final=entries.find(f=>f.final);
  const done=final&&entries.filter(f=>!f.final).every(f=>final.inputs?.includes(f.id));
- const controls=ready?'<div class="quick-actions"><button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>'+
+ const controls=ready?'<div class="quick-actions">'+(kind==='Projects'?'':'<button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>')+
  (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+
  (kind==='Projects'&&current&&!current.parent?'<button data-modify="'+esc(id)+'">'+((current.listed??(!s.personal&&isBuiltIn(id)))?'Shown in viewer · Edit':'Private · Edit sharing')+'</button><a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
  const registerRow=ctx.owner&&kind==='Projects'&&!top.some(g=>g.name.trim().toLowerCase()==='personal workspace webapp')?
@@ -231,9 +262,9 @@ function library(ctx,s,page,id){
  (kind==='Notes'?'<p>Save dated entries or add older material without a date. Complete the unit to combine the originals into one PDF.</p>':'')+
  (!ready?'<p>Choose or create a '+(folder?childLabel[kind]:parentLabel[kind]).toLowerCase()+' to view its files.</p>':'')+controls+
  linked.map(h=>'<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join('')+
- (ready&&!entries.length?'<p>No files here yet.</p>':'')+
+ (kind==='Projects'&&ready?projectPanel(ctx,id,entries):(ready&&!entries.length?'<p>No files here yet.</p>':'')+
  entries.map(f=>'<div class="entry"><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.final?'Compiled PDF':f.noteDate?stamp(f.noteDate):f.undated?'Undated':new Date(f.created).toLocaleDateString('en-GB'))+'</small></div><div>'+(f.type==='application/pdf'||f.type.startsWith('video/')||f.type.startsWith('image/')||f.type==='text/plain'||f.url?'<button data-open="'+esc(f.id)+'">Open</button>':'')+'<button data-action="download-file" data-id="'+esc(f.id)+'">Save ↓</button>'+(kind==='Notes'?ctx.noteButtons(f):'')+(kind==='Articles'&&f.type==='application/pdf'?'<button data-action="studio-share" data-id="'+esc(f.id)+'">'+(f.shared?'Make private':'Publish')+'</button>':'')+'<button data-action="delete-file" data-id="'+esc(f.id)+'">Delete</button></div></div>').join('')+
- (kind==='Notes'?'<a class="text-link" href="#workspace/writing">Open writing notebook '+icon('arrow',15)+'</a>':'')+'</section></div>';
+ (kind==='Notes'?'<a class="text-link" href="#workspace/writing">Open writing notebook '+icon('arrow',15)+'</a>':''))+'</section></div>';
 }
 function upload(ctx,kind,id){
  const notes=kind==='Notes',zip=kind==='Software',material=kind==='Study Material',articles=kind==='Articles';
@@ -285,6 +316,20 @@ export async function mountDaily(ctx,page){
   `<a ${k===page?'class="selected" aria-current="page"':''} href="${href(k)}">${icon(k,16)}${v}</a>`
  ).join('')+'</nav>')+'<div class="sync-line"><span>'+icon('cloud',16)+'<span data-sync-status>'+esc(syncStatus()||'Checking Drive…')+'</span></span><a href="#workspace/settings">Drive settings '+icon('arrow',13)+'</a></div>'+
  (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):summary(s,today));
+ if(kind==='Projects')bindProject(root,ctx,id,showForm);
+ const entry=root.querySelector('#taskEntry');
+ if(entry)entry.onsubmit=async event=>{
+  event.preventDefault();
+  const button=entry.querySelector('button');
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   const name=entry.elements.namedItem('name').value;
+   await transact(t=>updateTask(t,'add',{name}));
+   await ctx.render();
+   document.querySelector('#taskEntry input')?.focus({preventScroll:true});
+  }catch(error){button.disabled=false;ctx.toast(error.message)}
+ };
  const selected=root.querySelector('.daily-nav .selected');
  if(selected){
   const nav=selected.parentElement;
@@ -295,6 +340,14 @@ export async function mountDaily(ctx,page){
   const button=event.target.closest('button');if(!button||button.dataset.action)return;
   const d=button.dataset;
   try{
+   if(d.task){
+    button.disabled=true;
+    await transact(t=>updateTask(t,'toggle',{id:d.task}));
+    await ctx.render();
+    Array.from(document.querySelectorAll('[data-task]')).find(b=>b.dataset.task===d.task)?.focus({preventScroll:true});
+    return;
+   }
+   if(d.editTask)return editTask(ctx,s.tasks.find(t=>t.id===d.editTask));
    if(d.modify)return editGroup(ctx,s,d.modify,page);
    if(d.restoreGroup){
     if(!confirm('Restore this project and its previously published items? Discontinued habits stay in history.'))return;
@@ -329,9 +382,9 @@ export async function mountDaily(ctx,page){
     const f=ctx.state.files.find(item=>item.id===d.open);
     if(f.url){const url=new URL(f.url);if(['https:','http:'].includes(url.protocol)){if(navigator.userAgent.includes('PortfolioStudioMobile'))location.assign(url.href);else window.open(url.href,'_blank','noopener')};return}
     const blob=await ctx.read(f);
-    if(f.type==='text/plain'){ctx.modal(f.name,'<pre style="white-space:pre-wrap">'+esc(await blob.text())+'</pre>');return}
+    if(['text/plain','text/csv','text/markdown'].includes(f.type)){ctx.modal(f.name,'<pre style="white-space:pre-wrap">'+esc(await blob.text())+'</pre>');return}
     if(f.type.startsWith('image/')){
-     const url=URL.createObjectURL(blob);ctx.modal(f.name,'<img style="max-width:100%" alt="Uploaded note" src="'+url+'">');
+     const url=URL.createObjectURL(blob);ctx.modal(f.name,'<img style="max-width:100%" alt="Uploaded image" src="'+url+'">');
      document.querySelector('#modal').addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});return;
     }
     if(f.type.startsWith('video/')){

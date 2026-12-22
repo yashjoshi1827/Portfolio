@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {seed,shift,month,start,end,toggle,checked,award,results,runLength,stopHabit,usable,validate} from '../dist/quest-model.js';
+import {dailyScore,tasksFor,updateTask,seed,shift,month,start,end,toggle,checked,award,results,runLength,stopHabit,usable,validate} from '../dist/quest-model.js';
 import {toolPage, toolsMenu} from '../dist/tool-routes.js';
 for (const [page] of toolsMenu) {
   assert.equal(toolPage('tools/'+page),page);
@@ -39,3 +39,31 @@ assert.equal(checked(project,shift(d,1)),undefined);
 assert.equal(results(project,d,shift(d,20)).due,1);
 assert.deepEqual(validate(s),s);
 console.log('Tracker checked: linked uploads, independent histories, streaks, undo and discontinuation.');
+
+const day='2026-12-31',next='2027-01-01',later='2027-01-04';
+const tracker=validate({version:1,habits:[seed(day).habits[0]]});
+assert.deepEqual(tracker.tasks,[]);
+assert.deepEqual(dailyScore(tracker,day),{done:0,total:1,pct:0});
+toggle(tracker,'revise',day,day);
+updateTask(tracker,'add',{name:' Read chapter 1 '},day);
+const first=tracker.tasks[0];
+assert.equal(dailyScore(tracker,day).pct,50);
+assert.equal(tasksFor(tracker,next)[0].name,'Read chapter 1');
+updateTask(tracker,'rename',{id:first.id,name:'Read chapter 2'},next);
+updateTask(tracker,'toggle',first,next);
+assert.equal(dailyScore(tracker,next).pct,50);
+assert.equal(dailyScore(tracker,day).pct,50);
+assert.equal(tasksFor(tracker,later).length,0);
+updateTask(tracker,'toggle',first,next);
+assert.equal(tasksFor(tracker,later).length,1);
+updateTask(tracker,'add',{name:'Write report'},later);
+updateTask(tracker,'toggle',first,later);
+assert.equal(dailyScore(tracker,later).pct,33);
+updateTask(tracker,'remove',first,later);
+assert.equal(tasksFor(tracker,day).length,1);
+assert.equal(tasksFor(tracker,later).length,1);
+assert.deepEqual(validate(tracker),tracker);
+assert.throws(()=>validate({...tracker,tasks:[first,first]}));
+assert.throws(()=>validate({...tracker,tasks:[{...first,done:'2026-12-01'}]}));
+assert.throws(()=>updateTask(tracker,'add',{name:'   '},day));
+console.log('Daily task rollover, progress, historical totals, validation and backup round-trip passed.');

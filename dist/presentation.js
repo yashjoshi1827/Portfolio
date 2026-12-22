@@ -1,3 +1,5 @@
+import {projectArea} from './project-sections.js';
+import {publicProjects} from './filing.js';
 export const profileFields={name:65,headline:100,summary:650,location:90,degree:100,college:150,cgpa:16,asOf:40,interests:320,githubUser:39,skillsText:1200,goals:500};
 export function cleanProfile(input){
  const result={};
@@ -22,9 +24,11 @@ export function uploadedNote(f){
 }
 export function publicGallery(state){
  const hidden=removedProjects(state);
+ const listed=new Set(publicProjects(state.tracker).map(project=>project.id));
  const ids=new Set((state.index||[]).map(x=>x.id));
  const text=(s,n)=>typeof s==='string'?s.slice(0,n):'';
  return (state.records?.files||[]).filter(f=>!f._deleted&&!uploadedNote(f)&&!hidden.has(f.project||f.link)&&f.shared===true&&ids.has(f.id)&&safeType(f)).map(f=>({
+  ...(listed.has(f.project||f.link)?{project:f.project||f.link,projectArea:projectArea(f)}:{}),
   id:f.id,name:text(f.name,180),type:safeType(f),created:text(f.created,35),collection:text(f.collection,80)||'General',caption:text(f.caption,350)
  })).sort((a,b)=>b.created.localeCompare(a.created));
 }
