@@ -51,8 +51,29 @@ export const validDate=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&ke
 // A task spans local calendar days through its completion. There is one record
 // even after several days offline. Checking it today cannot rewrite yesterday.
 export const tasksFor=(s,day)=>(s.tasks||[]).filter(t=>t.start<=day&&(!t.done||day<=t.done)&&(!t.removed||day<t.removed));
-export function dailyScore(s,day,{weekly=true}={}){
- const rows=s.habits.filter(h=>active(h,day)&&(h.freq==='daily'||weekly&&h.freq==='weekly'));
+// Count 36 elapsed hours after local midnight, including across DST.
+export function canRecord(day,now=new Date()){
+ if(!validDate(day)||day>key(now))return false;
+ const midnight=date(day);
+ midnight.setHours(24,0,0,0);
+ return now.getTime()<midnight.getTime()+36*3600000;
+}
+export function requireRecord(day,now=new Date()){
+ if(!canRecord(day,now))throw Error('Records close 36 hours after the day ends. Future dates cannot be marked.');
+ return day;
+}
+export function weeklyScore(s,day){
+ const monday=start('weekly',day);
+ let done=0,total=0;
+ for(const h of s.habits){
+  if(h.freq!=='weekly')continue;
+  const row=results(h,monday,day);
+  done+=row.done;total+=row.due;
+ }
+ return {total,done,pct:rate(done,total)};
+}
+export function dailyScore(s,day){
+ const rows=s.habits.filter(h=>active(h,day)&&h.freq==='daily');
  const tasks=tasksFor(s,day);
  const total=rows.length+tasks.length;
  const done=rows.filter(h=>checked(h,day)).length+tasks.filter(t=>t.done===day).length;
@@ -71,7 +92,7 @@ export function updateTask(s,op,{id,name}={},today=key()){
   return;
  }
  const task=tasksFor(s,today).find(t=>t.id===id);
- if(!task||task.done&&task.done!==today)throw Error('This task has changed. Refresh the list.');
+ if(!task||task.removed||task.done&&task.done!==today)throw Error('This task has changed. Refresh the list.');
  if(op==='toggle')task.done=task.done?'':today;
  else if(op==='rename')task.name=name;
  else if(op==='remove'){

@@ -1,9 +1,9 @@
 import {greeting,panels,calendar,review,bindPlanner,settle} from './planner.js';
-import {projectPanel,bindProject} from './project-panel.js';
+import {projectCollection,bindProject} from './project-panel.js';
 import {attachScanner} from './scan.js';
 import {icon,meter} from './design.js';
 import {toolsMenu,sectionPath} from './tool-routes.js';
-import {tasksFor,dailyScore,updateTask,categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
+import {canRecord,requireRecord,weeklyScore,tasksFor,dailyScore,updateTask,categories,transact,key,shift,fmt,start,checked,rate,runLength,toggle,stopHabit,results,active,usable} from './quest-model.js';
 import {groups,locationFor,changeGroup,isBuiltIn,reorderGroup} from './filing.js';
 import {syncStatus} from './studio-sync.js';
 
@@ -31,13 +31,13 @@ function taskPanel(s,today){
  const tasks=tasksFor(s,today).sort((a,b)=>Number(!!a.done)-Number(!!b.done)||a.start.localeCompare(b.start));
  const completed=tasks.filter(t=>t.done===today).length;
  const rows=tasks.map(t=>{
-  const done=t.done===today;
-  return '<div class="habit task-row"><button class="cell" aria-label="'+esc(t.name)+'" aria-pressed="'+done+'" data-task="'+t.id+'">'+(done?icon('check',19):'')+'</button>'+
+  const done=t.done===today,locked=!!(t.removed||t.done&&!done);
+  return '<div class="habit task-row"><button class="cell" aria-label="'+esc(t.name)+'" aria-pressed="'+done+'" data-task="'+t.id+'" data-record-day="'+today+'" '+(locked?'disabled':'')+'>'+(done?icon('check',19):'')+'</button>'+
    '<div><strong>'+esc(t.name)+'</strong>'+(t.start<today?'<small>Carried from '+stamp(t.start)+'</small>':'')+'</div>'+
-   '<button data-edit-task="'+t.id+'" aria-label="Edit '+esc(t.name)+'">Edit</button></div>';
+   (today===key()&&!locked?'<button data-edit-task="'+t.id+'" aria-label="Edit '+esc(t.name)+'">Edit</button>':locked?'<small>'+(t.done?'Done '+short(t.done):'Removed')+'</small>':'')+'</div>';
  }).join('');
  return '<section class="d-block task-panel"><div class="d-head"><h2>Daily to-do list</h2><small>'+completed+' of '+tasks.length+' tasks complete</small></div>'+
-  '<form id="taskEntry"><input name="name" aria-label="New task" maxlength="160" placeholder="What needs doing today?" autocomplete="off" required><button type="submit" class="primary">'+icon('plus',16)+'Add task</button></form>'+
+  '<form id="taskEntry"><input name="name" aria-label="New task" maxlength="160" placeholder="Add a task for '+short(today)+'" autocomplete="off" required><button type="submit" class="primary">'+icon('plus',16)+'Add task</button></form>'+
   '<p>Each task counts as one habit. Unfinished tasks carry over to the next day.</p>'+rows+'</section>';
 }
 function editTask(ctx,t){
@@ -57,27 +57,29 @@ function summary(s,today,name){
  const days=range(7,i=>shift(week,i));
  const weekTotals=range(7,i=>{
   const date=days[i];
-  const {total,done}=dailyScore(s,date,{weekly:false});
+  const {total,done}=dailyScore(s,date);
   return {date,total,count:done};
  });
- const {done,total,pct}=dailyScore(s,today);
- return greeting(s,today,name,newButton)+
- `<section class="d-overview">
-   <div class="overview-score">${meter(pct)}
-    <div><div class="meta-label">${fmt(today,{weekday:'long',day:'numeric',month:'short'})}</div>
-     <h2>${done} <span>of</span> ${total} <span>complete</span></h2>
-     ${track(done,total)}
-     <a href="#tools/insights">Weekly review ${icon('right',15)}</a></div>
-   </div>
-   <div class="week-summary"><div class="meta-label">Daily habits + tasks <span>This week</span></div>
-    <div class="weekbars" aria-label="Daily habits and tasks this week">${weekTotals.map(({date,total,count})=>
-     `<div class="${date===today?'current':date>today?'future':''}" title="${stamp(date)} · ${date>today?'Upcoming':count+' of '+total}">
-       <b>${date>today?'':count}</b><div><i style="height:${rate(count,total)}%"></i></div>${fmt(date,{weekday:'short'})}</div>`).join('')}</div>
-   </div>
+ const actual=key(),past=today!==actual;
+ const tabs=[-2,-1,0].map(n=>shift(actual,n)).filter(d=>canRecord(d)).map(d=>
+  `<a href="#tools/today${d===actual?'':'?day='+d}" ${d===today?'aria-current="date"':''}>${d===actual?'Today':d===shift(actual,-1)?'Yesterday':short(d)}</a>`).join('');
+ const target=(period,{pct,done,total},caption)=>`<article class="target-score" aria-label="${period} target">
+  ${meter(pct,period+'-meter')}<div><div class="meta-label">${period} target</div>
+  <h2>${done} <span>of</span> ${total}</h2>${track(done,total)}<small>${caption}</small></div></article>`;
+ const weekEnd=shift(week,6);
+ return greeting(s,actual,name,past?'':newButton)+
+ `<nav class="record-dates" aria-label="Record date"><strong>${stamp(today)}</strong><div>${tabs}</div></nav>
+ <small class="record-hint">${past?'Editing '+stamp(today)+'. ':''}You can make changes for 36 hours after each day ends.</small>
+ <section class="target-pair">${target('Daily',dailyScore(s,today),'Daily habits and tasks')}
+ ${target('Weekly',weeklyScore(s,actual<weekEnd?actual:weekEnd),'Weekly habits · '+short(week)+' – '+short(weekEnd))}</section>
+ <section class="d-block week-summary"><div class="meta-label">Daily habits and tasks <a href="#tools/insights">Weekly review ${icon('right',15)}</a></div>
+ <div class="weekbars" aria-label="Daily results">${weekTotals.map(({date,total,count})=>
+  `<div class="${date===today?'current':date>actual?'future':''}" title="${stamp(date)} · ${date>actual?'Upcoming':count+' of '+total}">
+   <b>${date>actual?'':count}</b><div><i style="height:${rate(count,total)}%"></i></div>${fmt(date,{weekday:'short'})}</div>`).join('')}</div>
  </section>${panels(s,today)}${taskPanel(s,today)}<div class="schedule">`+
  ['daily','weekly'].map(freq=>{
  const rows=live.filter(h=>h.freq===freq);
- return '<section class="d-block"><div class="d-head"><h2>'+(freq==='daily'?'Today':'This week')+'</h2><small>'+rows.filter(h=>checked(h,today)).length+' of '+rows.length+'</small></div>'+
+ return '<section class="d-block"><div class="d-head"><h2>'+(freq==='daily'?'Daily habits':'Weekly habits')+'</h2><small>'+rows.filter(h=>checked(h,today)).length+' of '+rows.length+'</small></div>'+
  (rows.map(h=>{
  const page=Object.keys(section).find(page=>section[page]===h.category);
  const name=esc(h.name),link=page?'<a href="'+href(page,h.link)+'">'+name+' '+icon('arrow',14)+'</a>':name;
@@ -89,7 +91,7 @@ function cell(h,day,today){
  const d=usable(h,day,today);
  if(!d)return '<span class="mute">—</span>';
  const done=!!checked(h,day);
- return '<button class="cell" aria-label="'+esc(h.name)+' · '+stamp(d)+'" aria-pressed="'+done+'" data-check="'+esc(h.id)+'" data-day="'+d+'" '+(h.archived||h.stopped?'disabled':'')+'>'+(done?icon('check',19):'')+'</button>';
+ return '<button class="cell" aria-label="'+esc(h.name)+' · '+stamp(d)+'" aria-pressed="'+done+'" data-check="'+esc(h.id)+'" data-day="'+d+'" '+(h.archived||h.stopped||!canRecord(d)?'disabled':'')+'>'+(done?icon('check',19):'')+'</button>';
 }
 let offset=0;
 function grid(s,today){
@@ -109,7 +111,7 @@ function progress(s,today){
   const last=day===monday?today:shift(day,6);
   let due=0,done=0;
   for(const h of s.habits){
-   if(!['daily','weekly'].includes(h.freq))continue;
+   if(h.freq!=='daily')continue;
    const result=results(h,day,last);
    due+=result.due;done+=result.done;
   }
@@ -118,9 +120,13 @@ function progress(s,today){
    due+=tasks.length;
    done+=tasks.filter(t=>t.done===date).length;
   }
-  return {day,due,done};
+  return {day,due,done,weekly:weeklyScore(s,last)};
  });
- return title('Weekly review','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+review(s,today)+'<section class="d-block"><h2>Last eight weeks</h2><p>Each habit counts once per period. Each to-do counts once per day until finished, with credit on its completion day.</p><div class="weekbars large">'+history.map(({day,due,done})=>'<div title="'+done+' of '+due+'"><b>'+(due?rate(done,due)+'%':'—')+'</b><div><i style="height:'+rate(done,due)+'%"></i></div>'+short(day)+'</div>').join('')+'</div></section>'+
+ return title('Weekly review','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+review(s,today)+'<section class="d-block"><h2>Last eight weeks</h2><p>Each to-do counts once per day until finished. Weekly habits count once per week.</p>'+
+ ['Daily habits and tasks','Weekly habits'].map((name,i)=>'<h3>'+name+'</h3><div class="weekbars large">'+history.map(row=>{
+  const {done,total}=i?row.weekly:{done:row.done,total:row.due};
+  return '<div title="'+done+' of '+total+'"><b>'+(total?rate(done,total)+'%':'—')+'</b><div><i style="height:'+rate(done,total)+'%"></i></div>'+short(row.day)+'</div>';
+ }).join('')+'</div>').join('')+'</section>'+
  [false,true].map(stopped=>{
  const rows=s.habits.filter(h=>!!(h.archived||h.stopped)===stopped);
  return '<section class="d-block"><h2>'+(stopped?'Discontinued':'Active habits')+'</h2>'+(rows.map(h=>{
@@ -249,21 +255,20 @@ function library(ctx,s,page,id){
  const anchor=g=>'<a class="'+(g.id===id||g.id===folder?'selected':'')+'" href="'+href(page,g.id)+'">'+esc(g.name)+(g.domain?'<small>'+esc(g.domain)+'</small>':'')+'</a>';
  const linked=s.habits.filter(h=>isLive(h,key())&&h.category===kind&&(kind==='Study Material'||h.link===id));
  const ready=current&&(!childLabel[kind]||current.parent)||kind==='Articles';
+ if(kind==='Projects')return projectCollection(ctx,top,current,archive,linked.map(h=>
+  '<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join(''));
  const final=entries.find(f=>f.final);
  const done=final&&entries.filter(f=>!f.final).every(f=>final.inputs?.includes(f.id));
- const controls=ready?'<div class="quick-actions">'+(kind==='Projects'?'':'<button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>')+
- (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+
- (kind==='Projects'&&current&&!current.parent?'<button data-modify="'+esc(id)+'">'+((current.listed??(!s.personal&&isBuiltIn(id)))?'Shown in viewer · Edit':'Private · Edit sharing')+'</button><a href="#workspace/journal?project='+encodeURIComponent(id)+'">Project journal '+icon('arrow',15)+'</a>':'')+'</div>':'';
- const registerRow=ctx.owner&&kind==='Projects'&&!top.some(g=>g.name.trim().toLowerCase()==='personal workspace webapp')?
-  '<a href="#workspace/register">Personal Workspace WEBAPP<small>Owner only · Requests &amp; users</small></a>':'';
- const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button>'+registerRow+orderedList(top,anchor)+archive+'</aside>';
+ const controls=ready?'<div class="quick-actions"><button class="primary" data-upload>＋ Add '+(kind==='Notes'?'notes':kind==='Software'?'ZIP':'material')+'</button>'+
+ (kind==='Notes'?'<button data-finish '+(!entries.length||done?'disabled':'')+'>'+(done?'Unit completed':final?'Recompile unit':'Complete unit')+'</button>':'')+'</div>':'';
+ const side=kind==='Articles'?'':'<aside><h2>'+parentLabel[kind]+'</h2>'+'<button data-group>＋ New '+parentLabel[kind].toLowerCase()+'</button>'+orderedList(top,anchor)+'</aside>';
  return title(kind,kind==='Articles'?'<a href="#workspace/articles">Reading shelf '+icon('arrow',15)+'</a>':'','Workspace')+
- '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(kind==='Projects'&&ctx.owner&&current?.name.trim().toLowerCase()==='personal workspace webapp'?ctx.registerPanel():'')+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
+ '<div class="folders '+(side?'':'single')+'">'+side+'<section class="d-block">'+(current?'<h2>'+esc(path(s,id))+'</h2>':'')+
  (folder&&childLabel[kind]?'<div class="subgroups">'+'<button data-child-new>＋ New '+childLabel[kind].toLowerCase()+'</button>'+orderedList(children,anchor)+'</div>':'')+
  (kind==='Notes'?'<p>Save dated entries or add older material without a date. Complete the unit to combine the originals into one PDF.</p>':'')+
  (!ready?'<p>Choose or create a '+(folder?childLabel[kind]:parentLabel[kind]).toLowerCase()+' to view its files.</p>':'')+controls+
  linked.map(h=>'<small>'+ (checked(h,key())?'✓ Complete':'○ Pending')+' · '+esc(h.name)+' · '+h.freq+'</small>').join('')+
- (kind==='Projects'&&ready?projectPanel(ctx,id,entries):(ready&&!entries.length?'<p>No files here yet.</p>':'')+
+ ((ready&&!entries.length?'<p>No files here yet.</p>':'')+
  entries.map(f=>'<div class="entry"><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.final?'Compiled PDF':f.noteDate?stamp(f.noteDate):f.undated?'Undated':new Date(f.created).toLocaleDateString('en-GB'))+'</small></div><div>'+(f.type==='application/pdf'||f.type.startsWith('video/')||f.type.startsWith('image/')||f.type==='text/plain'||f.url?'<button data-open="'+esc(f.id)+'">Open</button>':'')+'<button data-action="download-file" data-id="'+esc(f.id)+'">Save ↓</button>'+(kind==='Notes'?ctx.noteButtons(f):'')+(kind==='Articles'&&f.type==='application/pdf'?'<button data-action="studio-share" data-id="'+esc(f.id)+'">'+(f.shared?'Make private':'Publish')+'</button>':'')+'<button data-action="delete-file" data-id="'+esc(f.id)+'">Delete</button></div></div>').join('')+
  (kind==='Notes'?'<a class="text-link" href="#workspace/writing">Open writing notebook '+icon('arrow',15)+'</a>':''))+'</section></div>';
 }
@@ -312,12 +317,14 @@ async function finish(ctx,s,id,button){
 export async function mountDaily(ctx,page){
  const s=await settle(await transact()),today=key(),id=new URLSearchParams(location.hash.split('?')[1]).get('group')||'';
  const root=ctx.host;if(!root.isConnected)return;
+ const requested=new URLSearchParams(location.hash.split('?')[1]).get('day');
+ const recordDay=page==='today'&&canRecord(requested)?requested:today;
  const kind=section[page];
  root.innerHTML=(kind?'':'<nav class="daily-nav" aria-label="Productivity">'+toolsMenu.map(([k,v])=>
   `<a ${k===page?'class="selected" aria-current="page"':''} href="${href(k)}">${icon(k,16)}${v}</a>`
  ).join('')+'</nav>')+'<div class="sync-line"><span>'+icon('cloud',16)+'<span data-sync-status>'+esc(syncStatus()||'Checking Drive…')+'</span></span><a href="#workspace/settings">Drive settings '+icon('arrow',13)+'</a></div>'+
- (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):page==='calendar'?calendar(s,today):summary(s,today,ctx.displayName));
- if(!kind)bindPlanner(ctx,s,page,showForm);
+ (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):page==='calendar'?calendar(s,today):summary(s,recordDay,ctx.displayName));
+ if(!kind)bindPlanner(ctx,s,page,showForm,recordDay);
  if(kind==='Projects')bindProject(root,ctx,id,showForm);
  const entry=root.querySelector('#taskEntry');
  if(entry)entry.onsubmit=async event=>{
@@ -327,7 +334,7 @@ export async function mountDaily(ctx,page){
   button.disabled=true;
   try{
    const name=entry.elements.namedItem('name').value;
-   await transact(t=>updateTask(t,'add',{name}));
+   await transact(t=>updateTask(t,'add',{name},requireRecord(recordDay)));
    await ctx.render();
    document.querySelector('#taskEntry input')?.focus({preventScroll:true});
   }catch(error){button.disabled=false;ctx.toast(error.message)}
@@ -344,7 +351,7 @@ export async function mountDaily(ctx,page){
   try{
    if(d.task){
     button.disabled=true;
-    await transact(t=>updateTask(t,'toggle',{id:d.task}));
+    await transact(t=>updateTask(t,'toggle',{id:d.task},requireRecord(d.recordDay||recordDay)));
     await ctx.render();
     Array.from(document.querySelectorAll('[data-task]')).find(b=>b.dataset.task===d.task)?.focus({preventScroll:true});
     return;
@@ -362,7 +369,7 @@ export async function mountDaily(ctx,page){
     target?.closest('li')?.scrollIntoView({block:'nearest'});target?.focus({preventScroll:true});return;
    }
    if('new'in d||d.edit)return habitForm(ctx,s,s.habits.find(h=>h.id===d.edit));
-   if(d.check){button.disabled=true;await transact(t=>{const h=t.habits.find(row=>row.id===d.check);if(h&&!h.stopped&&!h.archived)toggle(t,h.id,d.day)});return ctx.render()}
+   if(d.check){button.disabled=true;await transact(t=>{const h=t.habits.find(row=>row.id===d.check);if(h&&!h.stopped&&!h.archived)toggle(t,h.id,requireRecord(d.day))});return ctx.render()}
    if(d.move){offset=Math.min(0,offset+Number(d.move));return ctx.render()}
    if('group'in d||'childNew'in d){
     const child='childNew'in d;

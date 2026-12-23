@@ -18,7 +18,7 @@ export async function call(action,method='GET',data){
  const r=await fetch(endpoint+action,{method,cache:'no-store',headers:{...headers(),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});
  if(r.status===401&&scope&&action!=='session'){
   if(guest&&waiting())throw Error('Your session changed. Keep this page open, sign in to the same account in another tab and retry sync.');
-  if(navigator.userAgent.includes('PortfolioStudioMobile/'))throw Error('Waiting for phone access to renew…');location.replace('/#workspace');setTimeout(()=>location.reload(),0);throw Error('Session expired. Sign in again.')}
+  if(navigator.userAgent.includes('PortfolioStudioMobile/4.1')&&!waiting()){location.assign('/mobile/sign-out');throw Error('Sign in again.')}if(navigator.userAgent.includes('PortfolioStudioMobile/'))throw Error('Waiting for phone access to renew…');location.replace('/#workspace');setTimeout(()=>location.reload(),0);throw Error('Session expired. Sign in again.')}
  if(!r.ok)throw Object.assign(Error((await r.json().catch(()=>({}))).error||'Drive is unavailable.'),{status:r.status});return r.json();
 }
 let current,callbacks,busy=false,queued=false,pending=0,status='',loop;

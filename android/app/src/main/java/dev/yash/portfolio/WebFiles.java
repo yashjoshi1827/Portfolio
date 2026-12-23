@@ -32,7 +32,7 @@ final class WebFiles {
       JSONObject payload=new JSONObject(message.getData());
       switch(payload.optString("op")){
        case "print":
-        ((PrintManager)owner.getSystemService(Context.PRINT_SERVICE)).print("Engineering portfolio",view.createPrintDocumentAdapter("Engineering portfolio"),null);break;
+        ((PrintManager)owner.getSystemService(Context.PRINT_SERVICE)).print("Personal Workspace",view.createPrintDocumentAdapter("Personal Workspace"),null);break;
        case "start":
         if(choosing){reply(port,"busy");return;}
         clear();name=payload.optString("name","export").replaceAll("[\\\\/\\p{Cntrl}]","_");mime=payload.optString("mime","application/octet-stream");

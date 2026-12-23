@@ -42,8 +42,8 @@ const cookie=(name,value,age)=>name+'='+value+'; Path=/; Secure; HttpOnly; SameS
 const authURL='https://oauth2.googleapis.com/token';
 const challengeFor=value=>createHash('sha256').update(value).digest('base64url');
 // Keep the verifier, flow and session binding out of URLs and browser scripts.
-function beginGoogle(action,callback,session){
- const state=randomBytes(32).toString('base64url'),verifier=randomBytes(32).toString('base64url');
+function beginGoogle(action,callback,session,mobile){
+ const state=(mobile?'pw41.':'')+randomBytes(32).toString('base64url'),verifier=randomBytes(32).toString('base64url');
  const proof=seal(JSON.stringify({purpose:'google-login',action,callback,state,verifier,
    session:challengeFor(session||''),expires:Date.now()+600000}));
  return {state,proof,code_challenge:challengeFor(verifier)};
@@ -116,6 +116,27 @@ export default async function handler(req,res){
  // must come from the canonical site even if the Origin header is absent.
  if(method!=='GET'&&(browserOwner||member||req.headers.origin)&&(!origin||req.headers.origin!==origin))
   throw fail(403,'Invalid origin.');
+ // The app starts consent with its own HttpOnly cookie jar. Google must run in
+ // the system browser, which never receives that jar or a workspace session.
+ const mobile=req.headers['x-workspace-android']==='4.1';
+ if(method==='GET'&&['callback','gmail-callback'].includes(action)){
+  const returned=req.headers['x-workspace-return'];
+  if(returned){
+   let proof;
+   try{proof=JSON.parse(unseal(returned))}catch{}
+   if(!mobile||proof?.purpose!=='android-return'||proof.expires<=Date.now()||
+      proof.action!==action||proof.origin!==origin)throw fail(400,'Start Google sign-in again.');
+   req.query={action,state:proof.state,code:proof.code,error:proof.error};
+  }else if(typeof req.query.state==='string'&&/^pw41\.[\w-]{43}$/.test(req.query.state)){
+   if(!origin)throw fail(503,'Configure the workspace origin.');
+   const {state,code,error}=req.query;
+   const ticket=seal(JSON.stringify({purpose:'android-return',origin,action,state,
+    code:typeof code==='string'&&code.length<=2048&&!error?code:'',
+    error:error?'access_denied':'',expires:Date.now()+120000}));
+   // A fragment keeps the sealed response out of HTTP access logs and referrers.
+   return res.redirect(303,origin+'/mobile/open#return='+ticket+'&state='+state);
+  }
+ }
  const adminSession=valid(cookies.admin,'admin');
  const scope=member||'owner';
  const ownerAccess=()=>token(recovery);
@@ -145,7 +166,7 @@ export default async function handler(req,res){
   }
   if(method!=='POST'||req.headers.origin!==origin)throw fail(403,'Open the owner dashboard on the configured site.');
   if(action==='gmail-connect'){
-   const {proof,url}=gmailStart(origin,cookies.admin);
+   const {proof,url}=gmailStart(origin,cookies.admin,mobile);
    res.setHeader('Set-Cookie',cookie('gmail_oauth',proof,600));
    return res.json({url});
   }
@@ -262,7 +283,7 @@ export default async function handler(req,res){
    memberRecord(await directory(),member);
   }
   if(!config.DRIVE_STATE_ID||!(config.SESSION_SECRET?.length>=32))throw fail(503,'Complete workspace setup before connecting Google.');
-  const {state,proof,code_challenge}=beginGoogle(action,callback,cookies.admin);
+  const {state,proof,code_challenge}=beginGoogle(action,callback,cookies.admin,mobile);
   res.setHeader('Set-Cookie',cookie('oauth',proof,600));
   const options={client_id:config.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',state,
     code_challenge,code_challenge_method:'S256',

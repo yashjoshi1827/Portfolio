@@ -27,13 +27,13 @@ export function shortcuts(portfolio=false){
  return '<div class="quick">'+collections.map(([key,name])=>
    `<a href="#${portfolio&&key==='articles'?'notes':'workspace/'+key}">${icon(key,21)}${name}${icon('arrow',15)}</a>`).join('')+'</div>';
 }
-export function meter(pct){
+export function meter(pct,id='sweep'){
  const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'var(--cyan)':'var(--line)'}" stroke-width="1.35"/>`).join('');
  return `<div class="meter" role="img" aria-label="${pct}% complete"><svg viewBox="0 0 160 160" aria-hidden="true">
- <defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--violet)"/><stop offset=".68" stop-color="var(--cyan)"/><stop offset="1" stop-color="var(--aqua)"/></linearGradient></defs>
+ <defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--violet)"/><stop offset=".68" stop-color="var(--cyan)"/><stop offset="1" stop-color="var(--aqua)"/></linearGradient></defs>
  ${ticks}<g fill="none" stroke-width="9" transform="rotate(-90 80 80)">
  <circle cx="80" cy="80" r="61" stroke="var(--line)"/>
- <circle class="arc" cx="80" cy="80" r="61" stroke="url(#sweep)" pathLength="100" stroke-dasharray="${pct} 100" stroke-linecap="${pct?'round':'butt'}"/></g></svg>
+ <circle class="arc" cx="80" cy="80" r="61" stroke="url(#${id})" pathLength="100" stroke-dasharray="${pct} 100" stroke-linecap="${pct?'round':'butt'}"/></g></svg>
  <strong>${pct}<small>%</small></strong></div>`;
 }
 

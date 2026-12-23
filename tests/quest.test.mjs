@@ -67,3 +67,25 @@ assert.throws(()=>validate({...tracker,tasks:[first,first]}));
 assert.throws(()=>validate({...tracker,tasks:[{...first,done:'2026-12-01'}]}));
 assert.throws(()=>updateTask(tracker,'add',{name:'   '},day));
 console.log('Daily task rollover, progress, historical totals, validation and backup round-trip passed.');
+
+{
+ const {canRecord,requireRecord,weeklyScore}=await import('../dist/quest-model.js');
+ const d='2026-12-21',a=seed(d);
+ const at=t=>new Date('2026-12-23T'+t);
+ assert(canRecord(d,at('11:59:59')));
+ assert(!canRecord(d,at('12:00:00')));
+ assert.throws(()=>requireRecord(d,at('12:00:00')));
+ assert(canRecord(shift(d,1),at('23:59:59')));
+ assert(!canRecord(shift(d,3),at('12:00:00')));
+ toggle(a,'lab',d,d);
+ assert.equal(weeklyScore(a,shift(d,1)).pct,100);
+ assert.equal(dailyScore(a,d).total,4);
+ assert.equal(dailyScore(a,d).done,0);
+ assert.equal(weeklyScore(a,shift(d,7)).done,0);
+ updateTask(a,'add',{name:'Backfill'},d);
+ updateTask(a,'toggle',a.tasks[0],requireRecord(d,at('09:00:00')));
+ assert.equal(tasksFor(a,shift(d,1)).length,0);
+ assert.equal(dailyScore(a,d).pct,20);
+ assert.equal(weeklyScore(a,d).pct,100);
+ console.log('Daily and weekly targets, backfill deadline and task rollover passed.');
+}

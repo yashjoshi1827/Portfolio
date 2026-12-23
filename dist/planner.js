@@ -1,4 +1,4 @@
-import {key,date,fmt,month,shift,start,validDate,dailyScore,tasksFor,updateTask,transact,results,rate} from './quest-model.js';
+import {canRecord,requireRecord,weeklyScore,key,date,fmt,month,shift,start,validDate,dailyScore,tasksFor,updateTask,transact,results,rate} from './quest-model.js';
 import {kinds,moods,schedule,coverage,plan,remaining,focusAction,saveEntry,removeEntry,logDay} from './planner-model.js';
 import {icon} from './design.js';
 const escape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -69,7 +69,7 @@ function healthForm(ctx,s,day,showForm,field){
   const {mood,water,steps,workout,exercise,sleep,extra}=values;
   const rest=sleep||extra?Number(sleep)*60+Number(extra):null;
   if(rest>1440)throw Error('Sleep can be at most 24 hours.');
-  return transact(t=>logDay(t,day,{mood:mood?moods.indexOf(mood)+1:null,water:water&&+water,steps:steps&&+steps,workout:workout&&+workout,exercise,sleep:rest}));
+  return transact(t=>logDay(t,requireRecord(day),{mood:mood?moods.indexOf(mood)+1:null,water:water&&+water,steps:steps&&+steps,workout:workout&&+workout,exercise,sleep:rest}));
  });
  if(field)form.elements[field].focus();
 }
@@ -83,7 +83,7 @@ function focusPanel(s,day){
  <div class="pl-row"><button class="primary" data-focus="${running?'pause':'start'}">${running?'Pause':paused?'Resume':'Start focus'}</button><button data-focus="reset" ${!p.timer?'disabled':''}>Reset</button></div></section>`;
 }
 export function panels(s,today){
- return `<div class="day-panels">${wellbeing(s,today,true)}${focusPanel(s,today)}</div>`;
+ return `<div class="day-panels">${wellbeing(s,today,true)}${today===key()?focusPanel(s,today):''}</div>`;
 }
 function agenda(entries,day,today,s){
  const rows=entries.filter(e=>e.day===day),timed=rows.filter(e=>e.at!==null);
@@ -96,8 +96,8 @@ function agenda(entries,day,today,s){
  ${rows.map(e=>`<div class="agenda-entry ${colour(e)}">
  <span>${e.at===null?'All day':clock(e.at)+' – '+clock(e.to)}</span>
  <button data-entry="${e.id}" ${e.done?'disabled':''}><b>${escape(e.name)}</b><small>${e.category} · ${e.task?'Task':'Event'}</small></button>
- ${e.task&&(day===today||e.done)?`<button aria-label="Complete ${escape(e.name)}" class="cell" data-task="${e.id}" aria-pressed="${!!e.done}" ${day!==today?'disabled':''}>${e.done?icon('check',17):''}</button>`:''}</div>`).join('')||'<p>No entries scheduled for this day.</p>'}
- ${day<=today?`<button data-health="${day}">${s.planner?.days?.[day]?.mood?moods[s.planner.days[day].mood-1]+' · ':''}Daily check-in</button>`:''}
+ ${e.task&&(day===today||e.done)?`<button aria-label="Complete ${escape(e.name)}" class="cell" data-task="${e.id}" aria-pressed="${!!e.done}" data-record-day="${day}" ${!canRecord(day)?'disabled':''}>${e.done?icon('check',17):''}</button>`:''}</div>`).join('')||'<p>No entries scheduled for this day.</p>'}
+ ${canRecord(day)?`<a href="#tools/today?day=${day}">Habits &amp; tasks</a> <button data-health="${day}">${s.planner?.days?.[day]?.mood?moods[s.planner.days[day].mood-1]+' · ':''}Daily check-in</button>`:''}
  </section>`;
 }
 function chip(e){
@@ -121,7 +121,7 @@ export function calendar(s,today){
  <div class="calgrid ${mode}">${list(7,i=>`<div class="weekday">${fmt(shift(first,i),{weekday:'short'})}</div>`)}
  ${list(length,i=>{
  const d=shift(first,i),items=days.get(d)||[],n=mode==='week'?items.length:3;
- const score=d<=today?dailyScore(s,d,{weekly:false}):null;
+ const score=d<=today?dailyScore(s,d):null;
  const desc=stamp(d)+', '+items.length+' entries'+(score?.total?', '+score.pct+'% daily progress':'');
  return `<div class="calday ${mode==='month'&&d.slice(0,7)!==cursor.slice(0,7)?'outside':''} ${d===cursor?'picked':''}" data-daycell="${d}">
  <button data-select-day="${d}" aria-label="${desc}" title="${desc}" aria-pressed="${cursor===d}" ${d===today?'aria-current="date"':''}><b>${date(d).getDate()}</b>${score?.total?`<i class="daydot" style="--pct:${score.pct}%"></i>`:''}</button>
@@ -157,10 +157,11 @@ function entryForm(ctx,showForm,day,row){
 export function review(s,today){
  const monday=shift(start('weekly',today),reviewOffset*7),sunday=shift(monday,6),until=sunday>today?today:sunday;
  let due=0,done=0;
- for(const h of s.habits.filter(h=>['daily','weekly'].includes(h.freq))){
+ for(const h of s.habits.filter(h=>h.freq==='daily')){
   const result=results(h,monday,until);
   due+=result.due;done+=result.done;
  }
+ const weekly=weeklyScore(s,until);
  const days=Array.from({length:7},(_,i)=>shift(monday,i));
  const records=days.map(d=>s.planner?.days?.[d]||{});
  const sum=k=>records.reduce((n,r)=>n+(r[k]||0),0);
@@ -168,7 +169,7 @@ export function review(s,today){
  const mood=avg('mood'),sleep=avg('sleep'),water=avg('water');
  const cal=schedule(s,today).entries;
  const cells=days.map((d,i)=>{
-  const metrics=d<=today?dailyScore(s,d,{weekly:false}):null;
+  const metrics=d<=today?dailyScore(s,d):null;
   const tasks=tasksFor(s,d);
   if(metrics){due+=tasks.length;done+=tasks.filter(t=>t.done===d).length}
   const row=records[i];
@@ -179,7 +180,7 @@ export function review(s,today){
  return `<section class="d-block weekly"><div class="d-head"><div class="pl-row"><button data-review="-1" aria-label="Previous week">‹</button>
  <h2>${short(monday)} – ${short(sunday)} ${sunday.slice(0,4)}</h2><button data-review="1" aria-label="Next week" ${reviewOffset===0?'disabled':''}>›</button></div>
  <button data-review="0" ${reviewOffset===0?'disabled':''}>This week</button></div>
- <div class="review-totals">${pair('Completion',due?rate(done,due)+'%':'—')}${pair('Focus',duration(sum('focus')))}${pair('Sessions',sum('sessions'))}${pair('Avg. mood',moods[mood-1]||'—')}${pair('Avg. water',water===null?'—':water+' ml')}${pair('Avg. sleep',sleep===null?'—':duration(sleep))}${pair('Steps',sum('steps').toLocaleString('en-IN'))}${pair('Workouts',duration(sum('workout')))}</div>
+ <div class="review-totals">${pair('Daily targets',due?rate(done,due)+'%':'—')}${pair('Weekly targets',weekly.total?weekly.pct+'%':'—')}${pair('Focus',duration(sum('focus')))}${pair('Sessions',sum('sessions'))}${pair('Avg. mood',moods[mood-1]||'—')}${pair('Avg. water',water===null?'—':water+' ml')}${pair('Avg. sleep',sleep===null?'—':duration(sleep))}${pair('Steps',sum('steps').toLocaleString('en-IN'))}${pair('Workouts',duration(sum('workout')))}</div>
  <div class="table-scroll" role="region" aria-label="Daily results for this week" tabindex="0"><table><thead><tr>${['Day','Daily + tasks','Planned','Focus','Mood','Water (ml)','Sleep','Steps','Workout'].map(k=>'<th>'+k+'</th>').join('')}</tr></thead><tbody>${cells}</tbody></table></div>
  <small>${done} of ${due} complete through ${short(until)}, including weekly habits once. Averages use recorded days only.</small></section>`;
 }
@@ -189,7 +190,7 @@ export async function settle(s){
  }
  return s;
 }
-export function bindPlanner(ctx,s,page,showForm){
+export function bindPlanner(ctx,s,page,showForm,recordDay=key()){
  clearInterval(clockTick);
  const root=ctx.host,today=key();
  const refresh=async(fn)=>{try{await transact(fn);if(root.isConnected)await ctx.render()}catch(e){ctx.toast(e.message)}};
@@ -228,7 +229,7 @@ export function bindPlanner(ctx,s,page,showForm){
    if(row)entryForm(ctx,showForm,rows.inbox.includes(row)?(cursor<today?today:cursor):row.day,row);
   }else if(d.review){reviewOffset=+d.review?Math.min(0,reviewOffset+Number(d.review)):0;await ctx.render()}
   else if(d.health)healthForm(ctx,s,d.health,showForm,d.field);
-  else if(d.mood)await refresh(t=>logDay(t,today,{mood:t.planner?.days?.[today]?.mood===+d.mood?null:+d.mood}));
+  else if(d.mood)await refresh(t=>logDay(t,requireRecord(recordDay),{mood:t.planner?.days?.[recordDay]?.mood===+d.mood?null:+d.mood}));
   else if(d.focus){
    b.disabled=true;
    await refresh(t=>focusAction(t,d.focus,Number(root.querySelector('[data-minutes]').value),key));

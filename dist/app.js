@@ -514,6 +514,9 @@ function organizeWriting(){
   }catch(err){save.disabled=false;form.querySelector('[role=alert]').textContent=err.message}
  };
 }
+if((navigator.userAgent||'').includes('PortfolioStudioMobile/4.1')){
+ window.workspaceExit=()=>doAction('studio-signout').catch(error=>toast(error.message));
+}
 async function doAction(action,el){
  if(action==='request-note'||action==='withdraw-note'){
   const withdraw=action==='withdraw-note';
@@ -533,7 +536,7 @@ if(action==='cloud-preview'&&user?.id==='personal-device'){
  const f=state.files.find(f=>f.id===el.dataset.id);
  await getFileEntry(f);await render();return;
 }
-if(action==='studio-signout'){if(user&&waiting())await flushWorkspace();await call('logout','POST');history.replaceState(null,'','/');location.reload();return}
+if(action==='studio-signout'){if(user&&waiting())await flushWorkspace();await call('logout','POST');if(window.workspaceExit){location.assign('/mobile/sign-out');return}history.replaceState(null,'','/');location.reload();return}
  if(action==='studio-read'){if(!user)throw Error('Owner sign-in required.');const f=state.files.find(x=>x.id===el.dataset.id);const entry=await getFileEntry(f);if(!entry)throw Error('PDF not available.');const url=URL.createObjectURL(entry.blob);urls.push(url);modal(esc(f.name),'<p><a class="button" href="'+url+'" target="_blank" rel="noopener">Open document ↗</a></p><iframe title="PDF document" class="pdf-reader" src="'+url+'"></iframe>');return}
  if(action==='organize'){
   el.disabled=true;try{await syncNow(true,true);toast(syncStatus())}finally{el.disabled=false}return

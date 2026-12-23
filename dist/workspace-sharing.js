@@ -8,7 +8,7 @@ const explanations={
  recover:['Verify your account for recovery','Google shares your verified email address and account identifier so we can match your sign-in record and let you reset your password.'],
  'member-drive':['Connect your Google Drive','Personal Workspace reads and updates private app data and files it creates or you authorize. An encrypted connection lets the server sync your work and serve items you share, even when you are signed out. The owner can read notes you submit for review.'],
  folders:['Connect Drive folders','Personal Workspace uses private app data and authorized Drive files to sync the workspace and provide the content you choose to share. Your encrypted connection allows continued access after you sign out.'],
- gmail:['Send payment emails','Only the owner can connect Gmail. We verify the sender address and store an encrypted connection. Each confirmed request sends the registered email address, amount, due date and payment link to Gmail for delivery. This permission cannot read your inbox.']
+ gmail:['Send payment emails','Only the owner can connect Gmail. We verify the sender address and store an encrypted connection. Each confirmed request sends the registered email address, amount, due date and the payment instructions you enter to Gmail for delivery. This permission cannot read your inbox.']
 };
 export function confirmGoogle(action){
  if(!Object.hasOwn(explanations,action)||document.getElementById('googleConsent'))return Promise.resolve(false);
@@ -136,6 +136,14 @@ export function bindShare(){
   catch{input.select();status.textContent='Copy the selected link.'}
  };
 }
+function gmailSetup(modal,gmail){
+ const missing=gmail.missing?.length?gmail.missing:['GMAIL_CLIENT_ID','GMAIL_CLIENT_SECRET'];
+ modal('Connect Gmail','<p>Your sender needs a one-time setup. Your regular Google sign-in stays separate.</p>'+
+  '<ol class="sender-guide"><li>In a separate Google Cloud project, <a class="text-link" href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener noreferrer">enable Gmail API</a>. Configure the audience and add '+esc(gmail.sender)+' as a test user if testing.</li>'+
+  '<li>Create a <a class="text-link" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Web application client</a> and add this exact redirect URI.<code>'+esc(location.origin)+'/api/portfolio?action=gmail-callback</code></li>'+
+  '<li>In Vercel → Project → Settings → Environment Variables, set the matching sender credentials for Production. Missing here <strong>'+esc(missing.join(', '))+'</strong>. Keep the secret in Vercel only.</li>'+
+  '<li>Redeploy, reload the register and select Connect Gmail again to authorize sending.</li></ol>');
+}
 function senderPanel(gmail){
  const notices={
   timeout:'The connection expired or the owner session changed. Start again here.',
@@ -149,8 +157,8 @@ function senderPanel(gmail){
  };
  const code=new URLSearchParams(location.hash.split('?')[1]).get('gmail');
  const error=Object.hasOwn(notices,code)?notices[code]:'';
- const setup=!gmail.configured?'<p>Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel and redeploy. Use a separate Google Cloud project for the sender.</p>':'';
- const connect=gmail.configured?'<button class="button small primary" data-gmail="connect">'+(gmail.connected?'Reconnect Gmail':'Connect Gmail')+'</button>':'';
+ const setup=!gmail.configured?'<p class="warning">Sender setup required. Select Connect Gmail for the missing settings.</p>':'';
+ const connect='<button class="button small primary" data-gmail="connect">'+(gmail.connected?'Reconnect Gmail':'Connect Gmail')+'</button>';
  const remove=gmail.stored?'<button class="button small" data-gmail="disconnect">Disconnect</button>':'';
  return '<section class="gmail-box"><div class="eyebrow">Payment emails</div><h3>'+esc(gmail.sender)+'</h3>'+
   '<p>'+(gmail.connected?'Gmail connected. Confirm each request before sending.':'Connect your Gmail account to send payment requests. Only the owner can do this.')+'</p>'+
@@ -197,8 +205,13 @@ export async function bindRegister(modal){
    try{
     const d=button.dataset;
     if(d.gmail==='connect'){
+     if(!gmail.configured)return gmailSetup(modal,gmail);
      if(!await confirmGoogle('gmail'))return;
      await flushWorkspace();
+     if(/PortfolioStudioMobile\/4\.1\b/.test(navigator.userAgent)){
+      location.assign('/api/portfolio?action=gmail-connect');
+      return;
+     }
      const {url}=await call('gmail-connect','POST');
      location.assign(url);
      return;
@@ -239,18 +252,26 @@ export async function bindRegister(modal){
 }
 
 function paymentForm(modal,user,gmail){
+ if(!gmail.configured)return gmailSetup(modal,gmail);
  if(!gmail.connected)return modal('Connect Gmail first','<p>Use the Payment emails panel above the member list to connect your sender account.</p>');
- modal('Email payment request','<form class="access-form" id="paymentRequest" method="post"><p>From '+esc(gmail.sender)+'<br>To <b>'+esc(user.email)+'</b></p>'+
+ modal('Email payment request','<form class="access-form" id="paymentRequest" method="post" autocomplete="off"><p>From '+esc(gmail.sender)+'<br>To <b>'+esc(user.email)+'</b></p>'+
   '<label>Amount (₹)<input type="number" name="amount" min="0.01" max="9999999.99" step="0.01" required></label>'+
   '<label>Due date<input name="due" type="date" required></label>'+
-  '<label>Payment link<input name="url" type="url" placeholder="https://" maxlength="1500" required></label>'+
-  '<small>Use your payment provider’s HTTPS link. Check payment separately before changing access.</small>'+
+  '<fieldset class="pay-destinations"><legend>How they can pay</legend><p>Enter one or more options. The recipient chooses how to pay.</p>'+
+  '<label>UPI ID<input name="upi" placeholder="name@bank" maxlength="100" autocapitalize="none" spellcheck="false"></label>'+
+  '<details><summary>Bank transfer</summary><label>Account holder<input name="holder" maxlength="100"></label><label>Bank name<input name="bank" maxlength="100"></label>'+
+  '<label>Account number<input name="account" inputmode="numeric" pattern="[0-9]{6,20}" maxlength="20"></label>'+
+  '<label>IFSC<input name="ifsc" placeholder="ABCD0123456" maxlength="11" autocapitalize="characters"></label></details>'+
+  '<details><summary>Payment link (optional)</summary><label>HTTPS link<input name="url" type="url" placeholder="https://" maxlength="1500"></label></details></fieldset>'+
+  '<small>Only include receiving details. Never enter a PIN, password or OTP. Confirm payment separately.</small>'+
   '<p role="status"></p><button type="submit" class="button primary">Send payment email</button></form>');
  const form=document.querySelector('#paymentRequest'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
  form.onsubmit=async e=>{
   e.preventDefault();
   const data=Object.fromEntries(new FormData(form));
-  if(!confirm('Email a request for ₹'+data.amount+' to '+user.email+'?'))return;
+  if(!data.upi?.trim()&&!data.account?.trim()&&!data.url?.trim()){status.textContent='Enter a UPI ID, bank transfer details or payment link.';return}
+  const summary=[data.upi,data.holder,data.bank,data.account,data.ifsc,data.url].filter(Boolean).join('\n');
+  if(!confirm('Email ₹'+data.amount+' due '+data.due+' to '+user.email+'?\n\n'+summary+'\n\nConfirm the payee details before sending.'))return;
   button.disabled=true;
   status.textContent='Sending…';
   try{
