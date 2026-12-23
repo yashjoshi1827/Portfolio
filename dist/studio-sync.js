@@ -21,7 +21,7 @@ export async function call(action,method='GET',data){
   if(navigator.userAgent.includes('PortfolioStudioMobile/'))throw Error('Waiting for phone access to renew…');location.replace('/#workspace');setTimeout(()=>location.reload(),0);throw Error('Session expired. Sign in again.')}
  if(!r.ok)throw Object.assign(Error((await r.json().catch(()=>({}))).error||'Drive is unavailable.'),{status:r.status});return r.json();
 }
-let current,callbacks,busy=false,pending=0,status='',loop;
+let current,callbacks,busy=false,queued=false,pending=0,status='',loop;
 const revKey='studio-drive-revision',dirtyKey='studio-drive-dirty';
 const tell=text=>{status=text;document.querySelectorAll('[data-sync-status]').forEach(el=>el.textContent=text)};
 export function syncStatus(){return status}
@@ -47,7 +47,7 @@ function scheduleFiling(remote){
 }
 export async function syncNow(organize=false,force=false){
  if(!callbacks)return;
- if(busy){if(organize)throw Error('A sync is in progress. Wait until it finishes and retry.');return}
+ if(busy){if(organize)throw Error('A sync is in progress. Wait until it finishes and retry.');if(waiting())queued=true;return}
  busy=true;
  try{
   const remote=await call('state'),dirty=device.getItem(dirtyKey)==='yes',last=device.getItem(revKey);
@@ -56,9 +56,9 @@ export async function syncNow(organize=false,force=false){
    if(!last&&!guest){
     const {records}=await callbacks.snapshot(),tracker=await transact();
     const hasWorkspace=Object.values(records).some(list=>list.length);
-    const hasHabits=tracker.tasks?.length||tracker.profile?.name||tracker.groups?.length||tracker.sections?.length||tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
+    const hasHabits=!!tracker.planner?.version||tracker.tasks?.length||tracker.profile?.name||tracker.groups?.length||tracker.sections?.length||tracker.habits.some(h=>Object.keys(h.checks).length||!['revise','walk','build','write','lab','review'].includes(h.id));
     if(hasWorkspace||hasHabits){
-     const occupied=remote.state.tracker.tasks?.length||remote.state.tracker.profile?.name||remote.state.tracker.groups?.length||remote.state.tracker.sections?.length||Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
+     const occupied=!!remote.state.tracker.planner?.version||remote.state.tracker.tasks?.length||remote.state.tracker.profile?.name||remote.state.tracker.groups?.length||remote.state.tracker.sections?.length||Object.values(remote.state.records).some(list=>list.length)||remote.state.tracker.habits.some(h=>Object.keys(h.checks).length);
      if(occupied)throw Error('This device and Drive both contain work. Export a backup, then choose Load latest.');
      device.setItem(revKey,remote.revision);changed();tell('Moving existing device records to Drive');return;
     }
@@ -130,7 +130,14 @@ export async function syncNow(organize=false,force=false){
   }else changed();
  }catch(e){tell(e.message);throw e}finally{
   busy=false;
-  if(organize&&device.getItem(dirtyKey)==='yes')setTimeout(()=>syncNow().catch(e=>tell(e.message)),100);
+  // A second edit may arrive while the previous save refreshes public data.
+  // Drain one pending save without polling or retrying failed calls indefinitely.
+  const followUp=(organize||queued)&&waiting();
+  queued=false;
+  if(followUp){
+   clearTimeout(changed.timer);
+   changed.timer=setTimeout(()=>syncNow().catch(e=>tell(e.message)),0);
+  }
  }
 }
 export async function attachment(id,type){

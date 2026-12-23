@@ -5,8 +5,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#101118",
-  "theme_color": "#101118",
+  "background_color": "#101e27",
+  "theme_color": "#101e27",
   "icons": [
     {
       "src": "icon-192.png",
@@ -25,6 +25,10 @@
     {
       "name": "Daily tracker",
       "url": "./#tools/today"
+    },
+    {
+      "name": "Calendar",
+      "url": "./#tools/calendar"
     },
     {
       "name": "Notes",

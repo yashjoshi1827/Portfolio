@@ -57,13 +57,17 @@ Use a separate test deployment with the corresponding OAuth callback. Check that
 
 Use Node 22+. Install with npm ci. Use npm run dev for a static viewer preview, npm run build to verify assets, and npm run check for repository tests. Deploy the full repository to Vercel for the API. See DRIVE_SETUP.md to enable owner sign-in, connect storage and pair a phone. Without Drive configuration the public static profile and projects remain available.
 
-## Android
+## Productivity and Android 4.0
 
-Install the signed APK from the footer to open Habits first. Pair through Workspace → Setup & export → Connect Android. The owner tools use the same Drive data and revision as the website. The native dashboard checks daily and weekly habits. The app includes a PDF reader and a copy of the private workspace interface. A network connection is needed for owner access and sync.
+The signed Personal Workspace app installs alongside the old Android app. Members use their browser session for sign-in and workspace access. Owners can pair from Workspace → Setup & export → Connect Android. The paired phone loads the same Productivity interface bundled in the APK. Google authorization and owner account controls open in the system browser. The PDF reader and private workspace need a network connection for authentication and sync.
 
-Run npm ci and npm run build before building with Android SDK 35. The Gradle pre-build step copies the shared web assets into the APK. Keep the same signing key for future updates.
+In Productivity, Habits holds the daily to-do list, optional manual check-in and adjustable focus timer. Enter one day's total water in ml, sleep in hours and minutes, steps, and workout duration in minutes. Select the same mood again to clear it. One task counts once. Calendar events, focus sessions and health entries do not change the habit percentage. The timer uses wall-clock time. Return to Productivity to see the result if the app was suspended.
 
-## Daily 3.4
+Calendar shows a month or a week. Tap a date to see the day timeline. Drag an open task or event to another day on desktop. On a phone, tap the unscheduled task or select its timeline row to edit the date. Leave both times blank for an all-day entry. A finish at midnight ends that day. Tasks roll forward until complete. Rescheduling a carried task preserves earlier daily totals. Weekly review includes the earlier progress history, focus totals and manual check-ins. The private planner goes in the existing Drive tracker and remains outside public and viewer pages.
+
+Deploy the server and site before using the new APK. No new OAuth permissions, environment variables or database tables are needed. For future app builds run npm ci and npm run build before building with Android SDK 35. The Gradle pre-build step copies shared web assets into the APK. Use your own signing key before distributing to others, keep it private and backed up, and reuse it with a higher versionCode on future releases. The package is dev.yash.personalworkspace. The original package is unchanged.
+
+## Profile, files and sharing
 
 Select your name in an owner session to edit the public profile and replace the photo. Files & gallery offers individual publication and withdrawal controls for supported video, image and document formats. View as visitor loads the public feed without opening private storage. Use a separate signed-out browser to check access controls.
 

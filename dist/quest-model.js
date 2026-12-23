@@ -1,3 +1,4 @@
+import {cleanPlanner} from './planner-model.js';
 import {cleanProfile} from './presentation.js';
 export const periods=['daily','weekly'];
 export const categories=['Projects','Notes','Study Material','Software','Others'];
@@ -74,6 +75,7 @@ export function updateTask(s,op,{id,name}={},today=key()){
  if(op==='toggle')task.done=task.done?'':today;
  else if(op==='rename')task.name=name;
  else if(op==='remove'){
+  if(s.planner?.entries)s.planner.entries=s.planner.entries.filter(e=>e.id!==task.id);
   if(task.start===today)s.tasks=s.tasks.filter(t=>t.id!==id);
   else {task.removed=today;task.done=''}
  }else throw Error('Unknown task action.');
@@ -98,7 +100,7 @@ export function validate(s) {
    ...(Number.isSafeInteger(g.rank)&&g.rank>=0?{rank:g.rank}:{}),...(g.removed===true?{removed:true}:{}),
    ...(typeof g.listed==='boolean'?{listed:g.listed}:{}),...(typeof g.summary==='string'?{summary:g.summary.slice(0,650)}:{})};
  });
- return normalize({groups,tasks,...(s.personal?{personal:true}:{}),...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
+ return normalize({groups,tasks,...(s.planner?{planner:cleanPlanner(s.planner,validDate,taskIds)}:{}),...(s.personal?{personal:true}:{}),...(s.managedSections?{managedSections:true}:{}),...(s.profile?{profile:cleanProfile(s.profile)}:{}),...(Array.isArray(s.sections)?{sections:[...new Set(s.sections.filter(v=>typeof v==="string"&&v.trim()&&v.length<=60))]}:{}),version:1,habits:s.habits.map(h=>{
   if(!h||typeof h.id!=='string'||!/^[\w-]{1,90}$/.test(h.id)||ids.has(h.id)||typeof h.name!=='string'||!h.name.trim()||h.name.length>80||!categories.concat(['Learning','Wellbeing','Personal']).includes(h.category)||!periods.concat('monthly').includes(h.freq)||!validDate(h.start)||!(h.archived===''||validDate(h.archived)&&h.archived>=h.start)||!h.checks||typeof h.checks!=='object'||Array.isArray(h.checks))bad();
   if(h.target!=null&&(!Number.isInteger(h.target)||h.target<1||h.target>31||h.freq!=='daily'))bad();
   ids.add(h.id);for(const [p,v] of Object.entries(h.checks))if(!validDate(v)||v<h.start||(h.archived&&v>=h.archived)||p!==start(h.freq,v))bad();

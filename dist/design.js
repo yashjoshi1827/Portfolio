@@ -5,6 +5,7 @@ const paths = {
  chevron:'M6 9l6 6 6-6',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
  moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
+ calendar:'M4 5h16v16H4z M4 10h16 M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2',
  today:'M3 12h4l3-9 4 18 3-9h4',
  grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
  insights:'M4 4v16h16M8 15v-4m5 4V5m5 10V9',
@@ -27,11 +28,11 @@ export function shortcuts(portfolio=false){
    `<a href="#${portfolio&&key==='articles'?'notes':'workspace/'+key}">${icon(key,21)}${name}${icon('arrow',15)}</a>`).join('')+'</div>';
 }
 export function meter(pct){
- const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'#5ef3c0':'#354b69'}" stroke-width="1.35"/>`).join('');
+ const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${i*6} 80 80)" d="M80 4v${i%5?3:6}" stroke="${i<pct*.6?'var(--cyan)':'var(--line)'}" stroke-width="1.35"/>`).join('');
  return `<div class="meter" role="img" aria-label="${pct}% complete"><svg viewBox="0 0 160 160" aria-hidden="true">
- <defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#af8aff"/><stop offset=".68" stop-color="#44d9b5"/><stop offset="1" stop-color="#b4ffcf"/></linearGradient></defs>
+ <defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--violet)"/><stop offset=".68" stop-color="var(--cyan)"/><stop offset="1" stop-color="var(--aqua)"/></linearGradient></defs>
  ${ticks}<g fill="none" stroke-width="9" transform="rotate(-90 80 80)">
- <circle cx="80" cy="80" r="61" stroke="#1b2e46"/>
+ <circle cx="80" cy="80" r="61" stroke="var(--line)"/>
  <circle class="arc" cx="80" cy="80" r="61" stroke="url(#sweep)" pathLength="100" stroke-dasharray="${pct} 100" stroke-linecap="${pct?'round':'butt'}"/></g></svg>
  <strong>${pct}<small>%</small></strong></div>`;
 }

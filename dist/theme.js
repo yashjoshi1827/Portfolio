@@ -6,7 +6,7 @@
  function apply(mode){
   const light=mode==='light';
   root.dataset.theme=light?'light':'dark';
-  document.querySelector('meta[name="theme-color"]').content=light?'#f5f7f5':'#101118';
+  document.querySelector('meta[name="theme-color"]').content=light?'#f4f5f3':'#101e27';
   const button=document.querySelector('[data-theme-switch]');
   if(button){
    button.title=light?'Switch to dark mode':'Switch to light mode';

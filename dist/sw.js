@@ -1,4 +1,4 @@
-const CACHE='yash-review-workspace-40';
+const CACHE='yash-review-workspace-41';
 const ASSETS=[
  "./",
  "./startup.js","./app.js","./project-sections.js","./project-panel.js","./workspace-sharing.js","./presentation.js","./showcase.css",
@@ -7,7 +7,7 @@ const ASSETS=[
  "./cloud.js",
  "./config.js",
  "./daily.css",
- "./daily.js",
+ "./daily.js","./planner.js","./planner.css","./planner-model.js",
  "./design.js",
  "./transitions.js",
  "./vendor/anime.esm.min.js",
@@ -23,6 +23,7 @@ const ASSETS=[
  "./mobile-open.js",
  "./portfolio-redirect.js",
  "./published-content.json",
+ "./quest-assets/playfair-display.ttf",
  "./quest-assets/dm-sans.woff2",
  "./quest-assets/space-mono.woff2",
  "./quest-model.js",

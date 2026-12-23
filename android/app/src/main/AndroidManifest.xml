@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.yash.portfolio">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
- <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Portfolio Studio" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/icon">
+ <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Personal Workspace" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/icon">
  <activity android:name="dev.yash.portfolio.Studio" android:exported="true" android:launchMode="singleTop"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
    <data android:scheme="https" android:host="yashjoshiportfolio-zeta.vercel.app" android:path="/mobile/open"/>

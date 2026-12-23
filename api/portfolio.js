@@ -437,9 +437,10 @@ export default async function handler(req,res){
  if(method==='PUT'&&action==='state'){
   const {state,revision}=req.body||{};
   if(!revision||revision==='*'||!/^"[^"]+"$/.test(revision)||state?.version!==1||!Array.isArray(state.index)||!Array.isArray(state.tracker?.habits)||!['files','notes','goals','logs','announcements'].every(k=>Array.isArray(state.records?.[k])))throw fail(400,'Invalid workspace or revision.');
-  const previous=personal||state.tracker.tasks===undefined?await latest():null;
+  const previous=personal||state.tracker.tasks===undefined||state.tracker.planner===undefined?await latest():null;
   if(previous&&previous.revision!==revision)throw fail(409,'The workspace changed. Reload the latest save.');
-  // Earlier Android clients may omit tasks when updating an unrelated field.
+  // Preserve fields absent from older Android builds on unrelated edits.
+  if(state.tracker.planner===undefined&&previous?.state.tracker?.planner)state.tracker.planner=previous.state.tracker.planner;
   if(state.tracker.tasks===undefined&&previous?.state.tracker?.tasks)state.tracker.tasks=previous.state.tracker.tasks;
   if(personal){
    state.tracker=validate({...state.tracker,personal:true});

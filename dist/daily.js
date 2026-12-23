@@ -1,3 +1,4 @@
+import {greeting,panels,calendar,review,bindPlanner,settle} from './planner.js';
 import {projectPanel,bindProject} from './project-panel.js';
 import {attachScanner} from './scan.js';
 import {icon,meter} from './design.js';
@@ -50,7 +51,7 @@ function editTask(ctx,t){
   }catch(error){form.querySelector('[role=alert]').textContent=error.message}
  };
 }
-function summary(s,today){
+function summary(s,today,name){
  const live=s.habits.filter(h=>isLive(h,today));
  const week=start('weekly',today);
  const days=range(7,i=>shift(week,i));
@@ -60,20 +61,20 @@ function summary(s,today){
   return {date,total,count:done};
  });
  const {done,total,pct}=dailyScore(s,today);
- return title('Habits',newButton)+
+ return greeting(s,today,name,newButton)+
  `<section class="d-overview">
    <div class="overview-score">${meter(pct)}
     <div><div class="meta-label">${fmt(today,{weekday:'long',day:'numeric',month:'short'})}</div>
      <h2>${done} <span>of</span> ${total} <span>complete</span></h2>
      ${track(done,total)}
-     <a href="#tools/insights">View progress ${icon('right',15)}</a></div>
+     <a href="#tools/insights">Weekly review ${icon('right',15)}</a></div>
    </div>
    <div class="week-summary"><div class="meta-label">Daily habits + tasks <span>This week</span></div>
     <div class="weekbars" aria-label="Daily habits and tasks this week">${weekTotals.map(({date,total,count})=>
      `<div class="${date===today?'current':date>today?'future':''}" title="${stamp(date)} · ${date>today?'Upcoming':count+' of '+total}">
        <b>${date>today?'':count}</b><div><i style="height:${rate(count,total)}%"></i></div>${fmt(date,{weekday:'short'})}</div>`).join('')}</div>
    </div>
- </section>${taskPanel(s,today)}<div class="schedule">`+
+ </section>${panels(s,today)}${taskPanel(s,today)}<div class="schedule">`+
  ['daily','weekly'].map(freq=>{
  const rows=live.filter(h=>h.freq===freq);
  return '<section class="d-block"><div class="d-head"><h2>'+(freq==='daily'?'Today':'This week')+'</h2><small>'+rows.filter(h=>checked(h,today)).length+' of '+rows.length+'</small></div>'+
@@ -119,7 +120,7 @@ function progress(s,today){
   }
   return {day,due,done};
  });
- return title('Progress','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+'<section class="d-block"><h2>Last eight weeks</h2><p>Each habit counts once per period. Each to-do counts once per day until finished, with credit on its completion day.</p><div class="weekbars large">'+history.map(({day,due,done})=>'<div title="'+done+' of '+due+'"><b>'+(due?rate(done,due)+'%':'—')+'</b><div><i style="height:'+rate(done,due)+'%"></i></div>'+short(day)+'</div>').join('')+'</div></section>'+
+ return title('Weekly review','<a href="#tools/grid">View grid '+icon('arrow',15)+'</a>')+review(s,today)+'<section class="d-block"><h2>Last eight weeks</h2><p>Each habit counts once per period. Each to-do counts once per day until finished, with credit on its completion day.</p><div class="weekbars large">'+history.map(({day,due,done})=>'<div title="'+done+' of '+due+'"><b>'+(due?rate(done,due)+'%':'—')+'</b><div><i style="height:'+rate(done,due)+'%"></i></div>'+short(day)+'</div>').join('')+'</div></section>'+
  [false,true].map(stopped=>{
  const rows=s.habits.filter(h=>!!(h.archived||h.stopped)===stopped);
  return '<section class="d-block"><h2>'+(stopped?'Discontinued':'Active habits')+'</h2>'+(rows.map(h=>{
@@ -309,13 +310,14 @@ async function finish(ctx,s,id,button){
  }finally{button.disabled=false;button.textContent='Complete unit'}
 }
 export async function mountDaily(ctx,page){
- const s=await transact(),today=key(),id=new URLSearchParams(location.hash.split('?')[1]).get('group')||'';
+ const s=await settle(await transact()),today=key(),id=new URLSearchParams(location.hash.split('?')[1]).get('group')||'';
  const root=ctx.host;if(!root.isConnected)return;
  const kind=section[page];
  root.innerHTML=(kind?'':'<nav class="daily-nav" aria-label="Productivity">'+toolsMenu.map(([k,v])=>
   `<a ${k===page?'class="selected" aria-current="page"':''} href="${href(k)}">${icon(k,16)}${v}</a>`
  ).join('')+'</nav>')+'<div class="sync-line"><span>'+icon('cloud',16)+'<span data-sync-status>'+esc(syncStatus()||'Checking Drive…')+'</span></span><a href="#workspace/settings">Drive settings '+icon('arrow',13)+'</a></div>'+
- (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):summary(s,today));
+ (kind?library(ctx,s,page,id):page==='grid'?grid(s,today):page==='insights'?progress(s,today):page==='calendar'?calendar(s,today):summary(s,today,ctx.displayName));
+ if(!kind)bindPlanner(ctx,s,page,showForm);
  if(kind==='Projects')bindProject(root,ctx,id,showForm);
  const entry=root.querySelector('#taskEntry');
  if(entry)entry.onsubmit=async event=>{

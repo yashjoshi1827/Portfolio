@@ -19,7 +19,7 @@ assert.equal(projects.length,8);
 const home=a.home();
 for(const p of projects)assert.ok(home.includes(p.name),p.name+' must be present on full résumé homepage');
 assert.ok(home.includes('7.89'));
-assert.deepEqual(toolsMenu.map(row=>row[1]),['Habits','Habit grid','Progress']);
+assert.deepEqual(toolsMenu.map(row=>row[1]),['Habits','Calendar','Habit grid','Weekly review']);
 assert.ok(home.includes('href="#tools/today"'));
 for (const [page] of collections) {
  const target='workspace/'+page;

@@ -5,9 +5,9 @@
     ],
     "target": {
       "namespace": "android_app",
-      "package_name": "dev.yash.portfolio.mobile",
+      "package_name": "dev.yash.personalworkspace",
       "sha256_cert_fingerprints": [
-        "13:87:20:B9:38:F7:37:81:03:60:A5:04:44:80:79:FC:FA:98:A5:AE:E2:A3:0C:EF:2A:EA:9E:FF:A6:B3:6A:01"
+        "51:DF:F3:E6:D0:30:08:0A:3D:B7:43:B5:62:F6:AD:86:9A:80:26:4F:6D:09:4C:FE:44:6A:79:B1:16:E1:81:FE"
       ]
     }
   }

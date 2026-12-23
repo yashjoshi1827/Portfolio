@@ -11,9 +11,9 @@ final class Surface {
  static boolean day;
  static void theme(boolean light){
   day=light;
-  BACK=light?0xfff5f7f5:0xff101118;CARD=light?0xffffffff:0xff1a1b26;
-  EDGE=light?0xffd6dfdd:0xff333548;MINT=light?0xff006f58:0xff71ecc2;
-  LIGHT=light?0xff18232f:0xfff6f5fc;MUTED=light?0xff526376:0xffb1b1c9;
+  BACK=light?0xfff4f5f3:0xff101e27;CARD=light?0xffffffff:0xff172a34;
+  EDGE=light?0xffd7dfde:0xff344954;MINT=light?0xff186760:0xff8ad0bd;
+  LIGHT=light?0xff15262e:0xfff4f2e9;MUTED=light?0xff50636b:0xffb0c1c8;
  }
  static GradientDrawable panel(int fill,int edge,int radius,float density){
   GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(radius*density);
@@ -64,78 +64,5 @@ final class Surface {
   };
   scroll.post(show);
   scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->show.run());
- }
- static final class Summary extends View{
-  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-  final int[] checks=new int[7],due=new int[7];
-  int done,total,day;
-  float phase=1;
-  final String date;
-  final String[] days={"M","T","W","T","F","S","S"};
-  android.animation.ValueAnimator sweep;
-  Summary(Context c,org.json.JSONArray habits,java.time.LocalDate today){
-   super(c);
-   day=today.getDayOfWeek().getValue()-1;
-   java.time.LocalDate monday=today.minusDays(day);
-   date=today.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM",java.util.Locale.ENGLISH)).toUpperCase(java.util.Locale.ENGLISH);
-   for(int i=0;i<habits.length();i++){
-    org.json.JSONObject h=habits.optJSONObject(i);
-    if(h==null||h.optJSONObject("checks")==null)continue;
-    boolean daily=h.optString("freq").equals("daily");
-    if(!daily&&!h.optString("freq").equals("weekly"))continue;
-    String from=h.optString("start"),until=h.optString("archived");
-    for(int j=0;j<=day;j++){
-     String d=monday.plusDays(j).toString();
-     if(d.compareTo(from)<0||!until.isEmpty()&&d.compareTo(until)>=0)continue;
-     boolean marked=h.optJSONObject("checks").has(daily?d:monday.toString());
-     if(daily){due[j]++;if(marked)checks[j]++;}
-     if(j==day&&until.isEmpty()&&h.optString("stopped").isEmpty()){total++;if(marked)done++;}
-    }
-   }
-   String description=date+", "+done+" of "+total+" habits complete. Daily checks since Monday";
-   for(int j=0;j<=day;j++)description+=", "+checks[j]+" of "+due[j];
-   setContentDescription(description);
-  }
-  @Override protected void onAttachedToWindow(){
-   super.onAttachedToWindow();
-   if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
-   sweep=android.animation.ValueAnimator.ofFloat(0,1);
-   sweep.setDuration(560);
-   sweep.setInterpolator(new android.view.animation.DecelerateInterpolator());
-   sweep.addUpdateListener(a->{phase=(Float)a.getAnimatedValue();invalidate();});
-   sweep.start();
-  }
-  @Override protected void onDetachedFromWindow(){if(sweep!=null)sweep.cancel();super.onDetachedFromWindow();}
-  void label(Canvas c,String text,float x,float y,int color,float size,Typeface face){
-   p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTextSize(size);p.setTypeface(face);c.drawText(text,x,y,p);
-  }
-  @Override protected void onDraw(Canvas c){
-   float scale=Math.min(getWidth()/288f,getHeight()/126f);
-   c.save();c.translate((getWidth()-288*scale)/2,(getHeight()-126*scale)/2);c.scale(scale,scale);
-   float percent=total>0?100f*done/total:0;
-   p.setStrokeWidth(1);p.setStyle(Paint.Style.STROKE);
-   c.save();
-   for(int i=0;i<60;i++){
-    p.setColor(i<percent*phase*.6f?MINT:(Surface.day?0xffacc6df:0xff53566a));
-    c.drawLine(54,6,54,i%5==0?11:9,p);c.rotate(6,54,60);
-   }
-   c.restore();p.setStrokeWidth(6);p.setColor((Surface.day?0xffd8e6f5:0xff37394e));c.drawCircle(54,60,44,p);
-   p.setStrokeCap(Paint.Cap.ROUND);
-   p.setShader(new LinearGradient(15,98,93,12,(Surface.day?0xff695ada:0xffa788ff),MINT,Shader.TileMode.CLAMP));
-   c.drawArc(10,16,98,104,-90,percent*3.6f*phase,false,p);
-   p.setShader(null);p.setStrokeCap(Paint.Cap.BUTT);
-   p.setTextAlign(Paint.Align.CENTER);label(c,Math.round(percent)+"%",54,68,LIGHT,23,Typeface.DEFAULT_BOLD);
-   p.setTextAlign(Paint.Align.LEFT);
-   label(c,date,126,15,MINT,10,Typeface.MONOSPACE);
-   label(c,done+" of "+total+" complete",126,38,LIGHT,16,Typeface.DEFAULT_BOLD);
-   p.setTextAlign(Paint.Align.CENTER);
-   for(int j=0;j<7;j++){
-    float x=136+23*j,ratio=due[j]==0?0:checks[j]/(float)due[j];
-    p.setColor((Surface.day?0xffdfebf8:0xff36384b));c.drawRoundRect(x-7,51,x+7,96,3,3,p);
-    p.setColor(j==day?MINT:(Surface.day?0xff675cc7:0xffbca2ff));c.drawRoundRect(x-7,96-45*ratio*phase,x+7,96,3,3,p);
-    label(c,days[j],x,113,j==day?MINT:MUTED,10,Typeface.MONOSPACE);
-   }
-   c.restore();
-  }
  }
 }

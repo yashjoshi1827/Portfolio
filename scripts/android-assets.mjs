@@ -1,4 +1,5 @@
 import './scan-assets.mjs';
+import './reader.mjs';
 import fs from 'node:fs';
 import {profile,skills,projects,paths} from '../dist/data.js';
 const out=new URL('../android/app/src/main/assets/',import.meta.url);
@@ -7,7 +8,7 @@ fs.writeFileSync(new URL('portfolio.json',out),JSON.stringify({profile,projects,
 const dist=new URL('../dist/',import.meta.url);
 const manifest=fs.readFileSync(new URL('sw.js',dist),'utf8').split('const ASSETS=')[1].split(';')[0];
 const files=JSON.parse(manifest).filter(file=>file!=='./');
-for(const file of [...files,'vendor/reader','vendor/scan','vendor/pdf-lib-LICENSE.md','quest-assets/dm-sans-LICENSE.txt','quest-assets/space-mono-LICENSE.txt']){
+for(const file of [...files,'privacy.html','terms.html','quest-assets/playfair-display-LICENSE.txt','vendor/reader','vendor/scan','vendor/pdf-lib-LICENSE.md','quest-assets/dm-sans-LICENSE.txt','quest-assets/space-mono-LICENSE.txt']){
  fs.cpSync(new URL(file,dist),new URL(file,new URL('desk/',out)),{recursive:true});
 }
 // aapt expands .gz files and strips their suffix. Keep compressed data intact for the worker.

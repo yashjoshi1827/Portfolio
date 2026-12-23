@@ -1,4 +1,4 @@
-export const toolsMenu=[['today','Habits'],['grid','Habit grid'],['insights','Progress']];
+export const toolsMenu=[['today','Habits'],['calendar','Calendar'],['grid','Habit grid'],['insights','Weekly review']];
 export const collections=[['projects','Projects'],['notes','Notes'],['material','Study Material'],['software','Software'],['articles','Articles']];
 export const workspaceMenu=[['','Dashboard'],...collections,['journal','Project journal'],['writing','Writing notebook'],['files','Files & gallery'],['goals','Goals & reminders'],['announcements','Announcements'],['settings','Setup & export']];
 const aliases={'habit-grid':'grid',tools:'today'};

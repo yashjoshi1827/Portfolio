@@ -59,7 +59,10 @@ export function bindCredentials(){
    if(data.loginId){
     form.reset();
     reload('/#workspace?login=created');
-   }else reload('/#tools/today');
+   }else{
+    const target=location.hash.split('?')[0];
+    reload(/^#(?:tools\/(?:calendar|grid|insights|today)|workspace\/[a-z-]+)$/.test(target)?'/'+target:'/#tools/today');
+   }
   }catch(error){status.textContent=error.message;button.disabled=false}
  };
 }

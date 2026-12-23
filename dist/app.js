@@ -122,7 +122,7 @@ function nav(workspace=false){
  const active=toolPage(path)?'tools/today':path.startsWith('project/')?'projects':path;
  const list=(items,current)=>items.map(([key,name])=>`<a href="#${key}" ${current===key?'class="active" aria-current="page"':''}>${name}</a>`).join('');
  const group=(label,items)=>`<section><h2>${label}</h2>${list(items,path)}</section>`;
- return `${waterline()}${preview?'<div class="viewer-strip">Viewer preview <a href="/#workspace">Return to workspace ↗</a></div>':''}<header class="topbar"><div class="container nav"><a class="brand" href="${user?'#workspace/profile':'#home'}" title="${user?'Edit public profile':'Home'}">${badge(person)}<b>${esc(person.name)}</b></a>
+ return `${waterline()}${preview?'<div class="viewer-strip">Viewer preview <a href="/#workspace">Return to workspace ↗</a></div>':''}<header class="topbar"><div class="container nav"><a class="brand" href="${user?'#workspace/profile':'#home'}" title="${user?'Edit public profile':'Home'}"><img class="workspace-logo" src="./icon-192.png" width="34" height="34" alt=""><b>${esc(person.name)}</b></a>
  <nav id="primary" class="navlinks" aria-label="Main navigation">${list(links,active)}</nav>
  <div class="nav-actions"><a class="button quiet account" href="#workspace" ${workspace?'aria-current="page"':''}>${icon('workspace',16)}${user?'Workspace':'Sign in'}</a>
  <button type="button" data-theme-switch aria-label="Switch theme">${icon('sun',20)}${icon('moon',19)}</button>
@@ -135,15 +135,15 @@ function mobileLink(){
  const agent=navigator.userAgent||'';
  if(!/Android/i.test(agent)||agent.includes('PortfolioStudioMobile'))return '';
  const view=encodeURIComponent((location.hash.slice(1)||'home').split('?')[0]);
- const host='yashjoshiportfolio-zeta.vercel.app',fallback=encodeURIComponent('https://'+host+'/downloads/Engineering-Studio.apk');
- return '<a href="intent://'+host+'/mobile/open?view='+view+'#Intent;scheme=https;package=dev.yash.portfolio.mobile;S.browser_fallback_url='+fallback+';end">Open in Android app ↗</a>';
+ const host='yashjoshiportfolio-zeta.vercel.app',fallback=encodeURIComponent('https://'+host+'/downloads/Personal-Workspace.apk');
+ return '<a href="intent://'+host+'/mobile/open?view='+view+'#Intent;scheme=https;package=dev.yash.personalworkspace;S.browser_fallback_url='+fallback+';end">Open in Android app ↗</a>';
 }
 const foot=()=>{
  const person=identity();
  const github=person.githubUser?'<a href="https://github.com/'+esc(person.githubUser)+'">GitHub '+icon('arrow',14)+'</a>':'';
  const label=person.name==='Personal Workspace'?'Personal Workspace':esc(person.name)+' · Personal Workspace';
  return '<footer class="container foot"><span>'+label+'</span><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a>'+
-  (personal()?'':mobileLink()+'<a href="./downloads/Engineering-Studio.apk" download>Android app ↓</a>')+github+(user?button('Sign out','studio-signout','quiet'):'')+'</footer>';
+  (personal()?'':mobileLink()+'<a href="./downloads/Personal-Workspace.apk" download>Android app ↓</a>')+github+(user?button('Sign out','studio-signout','quiet'):'')+'</footer>';
 };
 function home(){
  const portfolio=portfolioList();
@@ -365,7 +365,7 @@ async function renderTool(page,inside=false){
  document.title=(inside?'Workspace':'Productivity')+' · '+identity().name;
  const content=inside?`<div class="workspace">${sidebar(page)}<main id="main" class="workspace-main daily collection"></main></div>`:'<main id="main" class="daily container"></main>';
  $('#app').innerHTML=nav(inside)+content+foot();
- await mountDaily({host:$('#main'),state,projects:personal()?[]:projects,owner:ownerBrowser,noteButtons,registerPanel,logCard,updateFile:f=>persist("files",f),modal,close:closeModal,render,write:writeEntries,download,toast,read:async f=>(await getFileEntry(f)).blob},page);
+ await mountDaily({host:$('#main'),state,displayName:identity().name,projects:personal()?[]:projects,owner:ownerBrowser,noteButtons,registerPanel,logCard,updateFile:f=>persist("files",f),modal,close:closeModal,render,write:writeEntries,download,toast,read:async f=>(await getFileEntry(f)).blob},page);
 }
 async function render(){
  const previous=$('#main');
@@ -466,13 +466,13 @@ async function restoreDrive(records,blobs,tracker){
  for(const store of Object.keys(state))if(!Array.isArray(records?.[store])||records[store].some(r=>typeof r?.id!=='string'))throw Error('Invalid workspace backup.');
  if(memberRecords){
   const next=Object.fromEntries(schema.map(key=>[key,new Map((key==='blobs'?blobs:records[key]).map(r=>[r.id,structuredClone(r)]))]));
-  await trackerTransaction(s=>Object.assign(s,{sections:[],managedSections:false,tasks:[]},tracker,{personal:true,profile:{name:sessionInfo.name,...cleanProfile(tracker.profile)}}));
+  await trackerTransaction(s=>Object.assign(s,{sections:[],managedSections:false,tasks:[],planner:{}},tracker,{personal:true,profile:{name:sessionInfo.name,...cleanProfile(tracker.profile)}}));
   memberRecords=next;await load();return;
  }
  const name='portfolio-personal-'+crypto.randomUUID(),next=await dbOpen(name);
  try{
   await new Promise((resolve,reject)=>{const t=next.transaction(schema,'readwrite');t.oncomplete=resolve;t.onabort=()=>reject(t.error);for(const store of schema)for(const row of store==='blobs'?blobs:records[store])t.objectStore(store).put(row)});
-  await trackerTransaction(s=>{s.profile=cleanProfile(tracker.profile);s.habits=tracker.habits;s.tasks=tracker.tasks||[];s.sections=tracker.sections||[];s.managedSections=!!tracker.managedSections;s.groups=tracker.groups||[]});
+  await trackerTransaction(s=>{s.profile=cleanProfile(tracker.profile);s.habits=tracker.habits;s.tasks=tracker.tasks||[];s.planner=tracker.planner||{};s.sections=tracker.sections||[];s.managedSections=!!tracker.managedSections;s.groups=tracker.groups||[]});
   localStorage.setItem('portfolio-personal-db',name);
  }catch(e){next.close();throw e}
  const previous=db;db=next;previous?.close();await load();if(previous?.name.startsWith('portfolio-personal-')&&previous.name!==name)indexedDB.deleteDatabase(previous.name);
@@ -917,16 +917,20 @@ booting=false;
 if(keepLogin){
  // Update only the public identity, leaving the form, focus and consent alone.
  const person=identity(),brand=$('.topbar .brand');
- if(brand)brand.innerHTML=badge(person)+'<b>'+esc(person.name)+'</b>';
+ if(brand)brand.innerHTML='<img class="workspace-logo" src="./icon-192.png" width="34" height="34" alt=""><b>'+esc(person.name)+'</b>';
  const footer=$('#app .foot');
  if(footer)footer.outerHTML=foot();
  document.title=person.name+' — Personal Workspace';
 }else await render();
 
-let lastDate=new Date().toDateString();
+let lastDate=new Date().toDateString(),lastHour=new Date().getHours();
 function refreshDay(){
  if(document.hidden||!user)return;
- if(lastDate!==new Date().toDateString()&&!$('#modal').open){lastDate=new Date().toDateString();if(toolPage(route))render()}
+ const now=new Date(),page=toolPage(route);
+ if($('#modal').open||document.activeElement?.matches('input,textarea,select,[contenteditable]'))return;
+ if(lastDate!==now.toDateString()||lastHour!==now.getHours()&&page==='today'){
+  lastDate=now.toDateString();lastHour=now.getHours();if(page)render();
+ }
 }
 document.addEventListener('visibilitychange',()=>{refreshDay();if(user&&!document.hidden)syncNow().catch(e=>toast(e.message))});
 setInterval(refreshDay,60000);

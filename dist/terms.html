@@ -5,13 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Terms of Service · Personal Workspace</title>
 <meta name="description" content="Terms for using Personal Workspace, requesting access, saving work in Drive, sharing viewer links and managing your account.">
 <style>
 @font-face{font-family:DM;src:url(./quest-assets/dm-sans.woff2) format('woff2');font-weight:100 1000;font-display:swap}
-:root{color-scheme:light dark;--bg:#f7f9f7;--text:#142420;--ink:#364c46;--accent:#076353;--line:#c9d9d3;--sub:#526762;--box:#e3f3eb;--mono:ui-monospace,"DejaVu Sans Mono",monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#101318;--text:#f2f5f4;--ink:#c2ccc9;--accent:#78e5bc;--line:#323c42;--sub:#a5b6b6;--box:#172c29}}
+@font-face {
+ font-family:"Playfair Display";
+ font-style:normal;
+ font-weight:700;
+ font-display:swap;
+ src:url("./quest-assets/playfair-display.ttf") format("truetype");
+}
+:root{color-scheme:light dark;--bg:#f4f5f3;--text:#15262e;--ink:#30454e;--accent:#186760;--line:#d7dfde;--sub:#50636b;--box:#e3f0ec;--mono:ui-monospace,"DejaVu Sans Mono",monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#101e27;--text:#f4f2e9;--ink:#d3e0e3;--accent:#8ad0bd;--line:#344954;--sub:#b0c1c8;--box:#203e40}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.04rem/1.67 DM,system-ui,sans-serif;overflow-wrap:anywhere}
 .wrap{width:min(1088px,90%);margin:auto}
@@ -29,7 +36,8 @@ svg{color:var(--accent)}
 .eyebrow,h2 small,nav b{color:var(--accent);font:550 .76rem/1.5 var(--mono);letter-spacing:.06em}
 .eyebrow{text-transform:uppercase}
 h1,h2,h3,strong{color:var(--text)}
-h1{font-size:clamp(2.6rem,7vw,5.5rem);line-height:1.03;font-weight:600;margin:.7rem 0 1.1rem;letter-spacing:-.058em}
+h1,h2{font-family:"Playfair Display",Georgia,serif}
+h1{font-size:clamp(2.25rem,6vw,4.25rem);line-height:1.12;font-weight:700;margin:.7rem 0 1.1rem;letter-spacing:-.035em}
 .intro p{font-size:clamp(1.12rem,2vw,1.36rem);max-width:62ch;margin:0}
 .quick{margin-top:1.35rem;justify-content:flex-start;gap:1.6rem;flex-wrap:wrap;font-size:.97rem;font-weight:600}
 .layout{display:grid;grid-template-columns:15.6rem minmax(0,1fr);gap:clamp(2.5rem,7vw,6.25rem);padding:2.8rem 0}
@@ -41,7 +49,7 @@ nav b{color:var(--sub)}
 article{max-width:72ch}
 section{scroll-margin-top:1.5rem}
 section+section{padding-top:2.25rem;margin-top:2.25rem;border-top:1px solid var(--line)}
-h2{margin:0 0 1.3rem;font-size:clamp(1.56rem,2.8vw,2.04rem);line-height:1.17;letter-spacing:-.035em;font-weight:620}
+h2{margin:0 0 1.3rem;font-size:clamp(1.56rem,2.8vw,2.04rem);line-height:1.17;letter-spacing:-.035em;font-weight:700}
 h2 small{display:block;margin-bottom:.5rem}
 p{margin:.85rem 0}
 ol,ul{padding-left:1.4rem}
@@ -66,7 +74,7 @@ footer{color:var(--sub);border-top:1px solid var(--line);flex-wrap:wrap}
 <a href="#main" class="skip">Skip to the terms</a>
 <div class="wrap">
 <header>
-<a class="brand" href="./"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 8 14 2l11 6-11 6zM3 14l11 6 11-6M3 20l11 6 11-6"/></svg>Personal Workspace</a>
+<a class="brand" href="./"><img src="icon-192.png" width="32" height="32" alt="" style="border-radius:7px">Personal Workspace</a>
 <a href="./">← Home</a>
 </header>
 <main id="main">
