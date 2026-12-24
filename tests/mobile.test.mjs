@@ -29,5 +29,6 @@ const studio=fs.readFileSync(new URL('../android/app/src/main/java/dev/yash/port
 const {workspaceMenu,toolsMenu}=await import('../dist/tool-routes.js');
 for(const [key] of workspaceMenu)assert.ok(studio.includes('"workspace'+(key?'/'+key:'')+'"'),key);
 for(const [key] of toolsMenu)assert.ok(studio.includes('"tools/'+key+'"'),key);
+for(const guard of ['setAllowFileAccess(false)','setAllowContentAccess(false)','MIXED_CONTENT_NEVER_ALLOW','setSafeBrowsingEnabled(true)','setAcceptThirdPartyCookies(page,false)','password.setSaveEnabled(false)','response.setResponseHeaders','protect(doc)','protect(web)'])assert(studio.includes(guard),guard);
 assert.ok(studio.includes('StudioTheme/')&&studio.includes('window.studioTheme'));
 assert.ok(studio.includes('PRODUCTIVITY')&&!studio.includes('DAILY TOOLS'));

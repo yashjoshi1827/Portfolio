@@ -1,4 +1,5 @@
 import './privacy.test.mjs';
+import {usageChoice} from '../dist/member-usage.js';
 import './startup.test.mjs';
 import {cleanProfile,safeType,profileFields} from '../dist/presentation.js';
 import {icon,silicon,shortcuts,meter} from '../dist/design.js';
@@ -11,7 +12,7 @@ const code=fs.readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
 const body=code.slice(0,code.indexOf('// APP_BOOT')).replace(/^import .*\n/gm,'');
 const elements=new Map();
 const element=s=>{if(!elements.has(s))elements.set(s,{addEventListener(){},close(){},showModal(){},classList:{add(){},remove(){}},textContent:'',innerHTML:''});return elements.get(s);};
-const context={cleanProfile,safeType,profileFields,toolsMenu,workspaceMenu,collections,canonical,icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
+const context={usageChoice,cleanProfile,safeType,profileFields,toolsMenu,workspaceMenu,collections,canonical,icon,silicon,shortcuts,paths:Object.fromEntries(projects.map(p=>[p.id,['Input','Process','Output']])),toolPage,configured:false,client:null,cleanRecord:x=>x,siteConfig:{deploymentMode:'standalone'},loadGithub:async()=>{},profile,projects,skills,leadership,console,URL,URLSearchParams,Blob,Date,setTimeout,clearTimeout,clearInterval,setInterval,crypto:globalThis.crypto,location:{hash:'#home'},window:{addEventListener(){}},document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},navigator:{}};
 vm.createContext(context);
 vm.runInContext(body+`\nrender=async()=>{}; closeModal=()=>{};toast=()=>{};persist=async(store,value)=>{};user={id:'owner'};globalThis.api={markdown,home,nav,projectPage,logCard,doAction,loginPage,setState:s=>state=s,getState:()=>state};`,context);
 const a=context.api;
@@ -35,7 +36,7 @@ assert.ok(shortcuts().includes('href="#workspace/articles"'));
 assert.ok(meter(0).includes('stroke-dasharray="0 100"'));
 assert.ok(meter(80).includes('aria-label="80% complete"'));
 const assetList=JSON.parse(fs.readFileSync(new URL('../dist/sw.js',import.meta.url),'utf8').split('const ASSETS=')[1].split(';')[0]);
-for(const item of ['theme.js','appearance.css','scan.js','design.js','transitions.js','vendor/anime.esm.min.js','vendor/anime-LICENSE.md']){
+for(const item of ['member-usage.js','theme.js','appearance.css','scan.js','design.js','transitions.js','vendor/anime.esm.min.js','vendor/anime-LICENSE.md']){
  assert.ok(assetList.includes('./'+item),'Required by offline web and Android: '+item);
  assert.ok(fs.existsSync(new URL('../dist/'+item,import.meta.url)));
 }

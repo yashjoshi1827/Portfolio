@@ -1,3 +1,4 @@
+import {usageChoice,bindUsageChoice,observeUsage} from './member-usage.js';
 import {initialSession,initialPublic} from './startup.js';
 import {projectExhibits} from './project-panel.js';
 import {confirmGoogle,credentials,bindCredentials,requestPage,bindRequest,sharePanel,bindShare,registerPanel,bindRegister,noteLibrary,personalHome} from './workspace-sharing.js';
@@ -129,7 +130,7 @@ function nav(workspace=false){
  <button type="button" id="toggle-nav" aria-label="All sections" title="All sections" aria-expanded="false" aria-controls="all-sections">${icon('menu',21)}</button></div>
  <nav id="all-sections" aria-label="All sections" hidden><div>${group('Personal Workspace',publicLinks)}${user?viewerToggle()+group('Productivity',toolsMenu.map(([k,t])=>['tools/'+k,t])):''}</div>
  ${user?group('Workspace',workspaceLinks.slice(0,6))+group('Manage',workspaceLinks.slice(6)):''}</nav></div>
- <div class="reading-progress" aria-hidden="true"></div></header>`;
+ <div class="reading-progress" aria-hidden="true"></div></header>${user&&!preview&&path!=='workspace/profile'?usageChoice(sessionInfo):''}`;
 }
 function mobileLink(){
  const agent=navigator.userAgent||'';
@@ -189,7 +190,7 @@ function profilePage(saved){
  const p=identity(saved);
  const fields={name:'Display name',headline:'Headline',summary:'Introduction',location:'Location',degree:'Degree',college:'College or university',cgpa:'CGPA',asOf:'Result date',githubUser:'GitHub username',interests:'Interests, separated by commas',skillsText:'Skills · one group per line, e.g. Tools, MATLAB, Git',goals:'Research & future goals'};
  return head('Workspace / Profile','Your profile','Your name, photo and details appear on the homepage after Drive sync. Your sign-in account stays the same.')+
- (ownerBrowser||personal()?sharePanel():'')+'<form id="identityForm" class="panel identity"><div class="identity-photo"><div id="portraitPreview">'+badge(p)+'</div><label>Profile picture<input type="file" id="photoInput" accept="image/jpeg,image/webp,image/png"></label><button class="button quiet" type="button" id="removePhoto">Remove photo</button></div><div class="profile-fields">'+
+ usageChoice(sessionInfo,true)+(ownerBrowser||personal()?sharePanel():'')+'<form id="identityForm" class="panel identity"><div class="identity-photo"><div id="portraitPreview">'+badge(p)+'</div><label>Profile picture<input type="file" id="photoInput" accept="image/jpeg,image/webp,image/png"></label><button class="button quiet" type="button" id="removePhoto">Remove photo</button></div><div class="profile-fields">'+
  Object.entries(fields).map(([key,label])=>{
   const wide=profileFields[key]>200,attrs='id="bio-'+key+'" name="'+key+'" maxlength="'+profileFields[key]+'"'+(key==='name'?' required pattern=".*\\S.*"':key==='githubUser'?' pattern="[A-Za-z0-9][A-Za-z0-9\\x2d]{0,38}"':'');
   return '<label class="'+(wide?'wide':'')+'">'+label+(wide?'<textarea '+attrs+' rows="'+(key==='skillsText'?6:3)+'">'+esc(p[key])+'</textarea>':'<input '+attrs+' value="'+esc(p[key])+'">')+'</label>';
@@ -384,6 +385,7 @@ async function render(){
  if(!user)bindCredentials();
  if($('#ownerRegister'))await bindRegister(modal);
  if($('#generateViewer'))bindShare();
+ if($('#usageChoice'))bindUsageChoice(sessionInfo);
  const current=$('#main');
  if(current)current.dataset.view=location.hash;
  const side=document.querySelector('.side'),selected=side?.querySelector('a.active');
@@ -514,7 +516,7 @@ function organizeWriting(){
   }catch(err){save.disabled=false;form.querySelector('[role=alert]').textContent=err.message}
  };
 }
-if((navigator.userAgent||'').includes('PortfolioStudioMobile/4.1')){
+if(/PortfolioStudioMobile\/4\.[123]\b/.test(navigator.userAgent||'')){
  window.workspaceExit=()=>doAction('studio-signout').catch(error=>toast(error.message));
 }
 async function doAction(action,el){
@@ -938,6 +940,7 @@ function refreshDay(){
 document.addEventListener('visibilitychange',()=>{refreshDay();if(user&&!document.hidden)syncNow().catch(e=>toast(e.message))});
 setInterval(refreshDay,60000);
 if(user&&personal()){
+ if(!preview&&viewerToken===null)observeUsage(sessionInfo);
  let fetchingName=false;
  const refreshName=async()=>{
   if(document.hidden||fetchingName)return;

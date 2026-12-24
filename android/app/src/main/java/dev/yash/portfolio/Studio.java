@@ -49,7 +49,7 @@ public final class Studio extends Activity {
   PopupMenu menu=new PopupMenu(new android.view.ContextThemeWrapper(this,light?android.R.style.Theme_Material_Light:android.R.style.Theme_Material),anchor);
   String[][] entries={
    {"Habits","tools/today"},{"Calendar","tools/calendar"},{"Habit grid","tools/grid"},{"Weekly review","tools/insights"},
-   {"Workspace","workspace"},{"Profile and viewer links","workspace/profile"},{"Projects","workspace/projects"},{"Notes","workspace/notes"},{"Study Material","workspace/material"},{"Software","workspace/software"},{"Articles","workspace/articles"},
+   {"Workspace","workspace"},{"Profile & sharing","workspace/profile"},{"Projects","workspace/projects"},{"Notes","workspace/notes"},{"Study Material","workspace/material"},{"Software","workspace/software"},{"Articles","workspace/articles"},
    {"Project journal","workspace/journal"},{"Writing notebook","workspace/writing"},{"Files & gallery","workspace/files"},{"Goals & reminders","workspace/goals"},{"Announcements","workspace/announcements"},{"Setup & export","workspace/settings"},
    {"Overview","home"},{"Public projects","projects"},{"Published notes","notes"},{"Published articles","articles"},{"Updates","updates"},{"Gallery","gallery"}
   };
@@ -192,8 +192,8 @@ public final class Studio extends Activity {
   body.addView(logo,new LinearLayout.LayoutParams(dp(70),dp(70)));
   label("PRODUCTIVITY   /   SIGN IN");title("Personal Workspace");
   EditText id=input("Login ID",false),password=input("Password",true);
-  body.addView(id);body.addView(password);
-  Button submit=button(body,"Sign in",()->login.password(id.getText().toString(),password.getText().toString()));
+  password.setSaveEnabled(false);body.addView(id);body.addView(password);
+  Button submit=button(body,"Sign in",()->{login.password(id.getText().toString(),password.getText().toString());password.getText().clear();});
   submit.setTextColor(INK);submit.setBackground(panel(CYAN,0,12));submit.setGravity(Gravity.CENTER);
   password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
   password.setOnEditorActionListener((v,a,e)->{if(a!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;submit.performClick();return true;});
@@ -207,7 +207,7 @@ public final class Studio extends Activity {
   TextView policy=text("Privacy policy   ·   Terms of use",13,CYAN);
   policy.setGravity(Gravity.CENTER);policy.setPadding(0,dp(12),0,dp(12));
   policy.setOnClickListener(v->new AlertDialog.Builder(this).setItems(new String[]{"Privacy policy","Terms of use"},(d,i)->{
-   WebView doc=new WebView(this);doc.getSettings().setAllowFileAccess(false);
+   WebView doc=new WebView(this);protect(doc);
    doc.loadUrl(origin()+(i==0?"/privacy.html":"/terms.html"));
    Dialog info=new Dialog(this);info.setContentView(doc);info.setOnDismissListener(x->doc.destroy());info.show();
    info.getWindow().setLayout(-1,-1);
@@ -216,7 +216,7 @@ public final class Studio extends Activity {
  }
  void pairCode(){
   EditText key=input("One-time code",true);
-  key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+  key.setSaveEnabled(false);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
   new AlertDialog.Builder(this).setTitle("Owner access").setMessage("Get a fresh code from Setup & export on your signed-in device. This session lasts until you sign out or close the app.")
    .setView(key).setNegativeButton("Cancel",null).setPositiveButton("Sign in",(d,i)->{
     String code=key.getText().toString().trim();
@@ -291,7 +291,28 @@ public final class Studio extends Activity {
  protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==31){files.deliver(result==RESULT_OK&&data!=null?data.getData():null);return;}if(code==21){if(fileCallback!=null){
   if(result==RESULT_OK&&data!=null&&data.getClipData()!=null){ClipData clip=data.getClipData();Uri[] items=new Uri[clip.getItemCount()];for(int i=0;i<items.length;i++)items[i]=clip.getItemAt(i).getUri();fileCallback.onReceiveValue(items);}
   else fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));}fileCallback=null;return;}}
- void advanced(){web=new WebView(this);web.setBackgroundColor(INK);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/4.1 StudioTheme/"+(light?"light":"dark")+(android.animation.ValueAnimator.areAnimatorsEnabled()?"":" StudioReducedMotion"));web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
+ private void protect(WebView page){
+  WebSettings settings=page.getSettings();
+  settings.setAllowFileAccess(false);
+  settings.setAllowContentAccess(false);
+  settings.setJavaScriptCanOpenWindowsAutomatically(false);
+  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  settings.setSafeBrowsingEnabled(true);
+  android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(page,false);
+ }
+ private Map<String,String> appHeaders(){
+  try(Scanner input=new Scanner(getAssets().open("desk/security.json"),"UTF-8")){
+   JSONObject values=new JSONObject(input.useDelimiter("\\A").next());
+   Map<String,String> headers=new HashMap<>();
+   for(Iterator<String> it=values.keys();it.hasNext();){
+    String key=it.next();headers.put(key,values.getString(key));
+   }
+   if(headers.containsKey("Content-Security-Policy"))return headers;
+  }catch(Exception ignored){}
+  return Collections.singletonMap("Content-Security-Policy","default-src 'none'");
+ }
+ void advanced(){web=new WebView(this);web.setBackgroundColor(INK);body.addView(web,new LinearLayout.LayoutParams(-1,-1));web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" PortfolioStudioMobile/4.3 StudioTheme/"+(light?"light":"dark")+(android.animation.ValueAnimator.areAnimatorsEnabled()?"":" StudioReducedMotion"));web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);protect(web);
+ final Map<String,String> headers=appHeaders();
  web.setWebViewClient(new WebViewClient(){
   public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
    Uri uri=request.getUrl();
@@ -301,7 +322,11 @@ public final class Studio extends Activity {
    if(path.equals("/"))path="/index.html";
    if(path.startsWith("/vendor/scan/")&&path.endsWith(".traineddata.gz"))path=path.substring(0,path.length()-2)+"bin";
    String type=path.endsWith(".js")||path.endsWith(".mjs")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".html")?"text/html":path.endsWith(".wasm")?"application/wasm":path.endsWith(".json")?"application/json":path.endsWith(".woff2")?"font/woff2":path.endsWith(".ttf")?"font/ttf":path.endsWith(".png")?"image/png":"application/octet-stream";
-   try{return new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,getAssets().open("desk"+path));}catch(IOException ignored){return null;}
+   try{
+    WebResourceResponse response=new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,getAssets().open("desk"+path));
+    if(type.equals("text/html"))response.setResponseHeaders(new HashMap<>(headers));
+    return response;
+   }catch(IOException ignored){return null;}
   }
   public void onPageFinished(WebView view,String url){if(view==web){
    boolean visitor=url.startsWith(origin()+"/?preview=1");
@@ -317,7 +342,7 @@ public final class Studio extends Activity {
   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
    if(!req.isForMainFrame())return false;
    Uri u=req.getUrl();
-   if(!"https".equals(u.getScheme())&&!"http".equals(u.getScheme()))return true;
+   if(!"https".equals(u.getScheme()))return true;
    if(!origin().equals(u.getScheme()+"://"+u.getEncodedAuthority())){
     try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException e){notifyUser("No browser available.");}
     return true;
@@ -333,7 +358,7 @@ public final class Studio extends Activity {
  });
  web.setWebChromeClient(new WebChromeClient(){
  public void onPermissionRequest(PermissionRequest request){
-  if(!signedIn||!request.getOrigin().toString().replaceFirst("/$","").equals(origin())){request.deny();return;}
+  if(!signedIn||web==null||web.getUrl()==null||!web.getUrl().startsWith(origin()+"/#")||!request.getOrigin().toString().replaceFirst("/$","").equals(origin())){request.deny();return;}
   ArrayList<String> permissions=new ArrayList<>();for(String resource:request.getResources()){
    if(resource.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE))permissions.add(android.Manifest.permission.CAMERA);
    else if(resource.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE))permissions.add(android.Manifest.permission.RECORD_AUDIO);

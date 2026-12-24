@@ -7,6 +7,22 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const project=JSON.parse(read('vercel.json'));
 const policy=read('dist/privacy.html');
+const terms=read('dist/terms.html');
+for(const page of [policy,terms]){
+ assert(!/<(?:script|iframe|object|embed|form)\b/i.test(page));
+ assert(page.includes('datetime="2026-12-24"'));
+ assert(page.includes('Revoke all viewer links'));
+ assert(page.includes('mailto:yashjoshi1827@gmail.com'));
+ for(const [,anchor] of page.matchAll(/href="#([^"]+)"/g))
+  assert(page.includes('id="'+anchor+'"'),'Missing legal anchor '+anchor);
+}
+assert(policy.includes('Stop sharing and clear history'));
+assert(policy.includes('href="./terms.html"')&&terms.includes('href="./privacy.html"'));
+for(const source of ['/terms.html','/privacy.html','/mobile/open','/mobile-open.html']){
+ const rule=project.headers.find(h=>h.source===source);
+ const cache=rule?.headers.find(h=>h.key==='Cache-Control')?.value;
+ assert(cache?.includes(source.startsWith('/mobile')?'no-store':'must-revalidate'));
+}
 const verification='google8047f2a2f0ef4a53.html';
 assert.equal(read('dist/'+verification).trim(),'google-site-verification: '+verification);
 assert(!/<(?:script|iframe|object|embed|form)\b/i.test(policy));
@@ -21,6 +37,10 @@ const headers=Object.fromEntries(project.headers.find(rule=>rule.source==='/(.*)
 assert.equal(headers['X-Content-Type-Options'],'nosniff');
 assert.equal(headers['Referrer-Policy'],'no-referrer');
 assert.equal(headers['X-Frame-Options'],'DENY');
+assert.equal(headers['Cross-Origin-Resource-Policy'],'same-origin');
+assert.equal(headers['Cross-Origin-Opener-Policy'],'same-origin-allow-popups');
+assert.equal(headers['Strict-Transport-Security'],'max-age=31536000');
+assert(headers['Permissions-Policy'].includes('geolocation=()'));
 const csp=headers['Content-Security-Policy'];
 for(const rule of ["default-src 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'","base-uri 'none'"])assert(csp.split('; ').includes(rule));
 assert.doesNotMatch(csp.split('; ').find(s=>s.startsWith('script-src ')),/'unsafe-inline'|'unsafe-eval'/);

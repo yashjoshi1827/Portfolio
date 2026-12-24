@@ -1,3 +1,5 @@
+import {sessionRevoked} from '../lib/session-security.js';
+import {sharing,chooseSharing,recordDay} from '../lib/usage.js';
 import {passwordLogin,setPassword,manageAccount} from '../lib/workspace-login.js';
 import {emailPayment} from '../lib/payment-request.js';
 import {gmailStatus,gmailStart,gmailFinish} from '../lib/owner-gmail.js';
@@ -35,7 +37,7 @@ function sign(type,life){
 }
 function valid(value,type){
  if(typeof value!=='string'||!(process.env.SESSION_SECRET?.length>=32))return false;
- const [t,exp,nonce,mac,...rest]=value.split('.');if(rest.length||t!==type||!/^\d+$/.test(exp)||+exp<Date.now()||!/^\w{32}$/.test(nonce)||!/^\w{64}$/.test(mac||''))return false;
+ const [t,exp,nonce,mac,...rest]=value.split('.');if(rest.length||t!==type||!/^\d{13}$/.test(exp)||+exp<=Date.now()||+exp>Date.now()+43200000||!/^[a-f0-9]{32}$/.test(nonce)||!/^[a-f0-9]{64}$/.test(mac||''))return false;
  const expected=createHmac('sha256',process.env.SESSION_SECRET).update([t,exp,nonce].join('.')).digest('hex');return timingSafeEqual(Buffer.from(mac),Buffer.from(expected));
 }
 const cookie=(name,value,age)=>name+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
@@ -98,6 +100,7 @@ export default async function handler(req,res){
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
  res.setHeader('X-Frame-Options','DENY');
+ res.setHeader('Cross-Origin-Resource-Policy','same-origin');
  const config=process.env,action=String(req.query.action||'public'),method=req.method;
  const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(v=>v.trim().split('=')));
  const phone=valid((req.headers.authorization||'').replace(/^Bearer /,''),'phone');
@@ -114,6 +117,8 @@ export default async function handler(req,res){
   throw fail(503,'Check the HTTPS website origin in Vercel.');
  // Native device requests authenticate with a bearer token. Browser writes
  // must come from the canonical site even if the Origin header is absent.
+ if(!['GET','POST','PUT'].includes(method))throw fail(405,'Unsupported method.');
+ if(method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')throw fail(403,'Invalid origin.');
  if(method!=='GET'&&(browserOwner||member||req.headers.origin)&&(!origin||req.headers.origin!==origin))
   throw fail(403,'Invalid origin.');
  // The app starts consent with its own HttpOnly cookie jar. Google must run in
@@ -139,7 +144,7 @@ export default async function handler(req,res){
  }
  const adminSession=valid(cookies.admin,'admin');
  const scope=member||'owner';
- const ownerAccess=()=>token(recovery);
+ const ownerAccess=()=>token(publicGet&&!req.query.mine?undefined:recovery);
  const directory=async change=>register(await ownerAccess(),change);
  const ownerName=async()=>cleanProfile((await readDocument(await ownerAccess(),config.DRIVE_STATE_ID)).state.tracker?.profile).name||profile.name;
  const publicGet=method==='GET'&&['public','pdf','media','note-file'].includes(action);
@@ -149,6 +154,20 @@ export default async function handler(req,res){
  if(req.headers['x-workspace']&&req.headers['x-workspace']!==scope)throw fail(401,'The account changed. Sign in again.');
  const configured=Boolean(origin&&config.GOOGLE_CLIENT_ID&&config.DRIVE_STATE_ID&&(config.GOOGLE_REFRESH_TOKEN||config.DRIVE_RECONNECT));
  const passwordEnabled=!!(configured&&config.DATABASE_URL&&config.SESSION_SECRET?.length>=32);
+ const clearLogin=()=>res.setHeader('Set-Cookie',['admin','drive_repair','gmail_oauth','oauth'].map(key=>cookie(key,'',0)));
+ const logout=action==='logout'&&method==='POST';
+ if(logout&&(!origin||req.headers.origin!==origin))throw fail(403,'Invalid origin.');
+ // Public reads are scoped independently of the caller. Private previews and
+ // all authenticated actions must consult the server before using a cookie.
+ if((member||browserOwner)&&(!publicGet||req.query.mine)){
+  const revoked=await sessionRevoked(cookies.admin,logout);
+  if(revoked&&!logout){
+   clearLogin();
+   if(action==='session'&&method==='GET')return res.json({admin:false,owner:false,scope:null,configured,passwordEnabled});
+   throw fail(401,'This session has ended. Sign in again.');
+  }
+ }
+ if(logout){clearLogin();return res.json({ok:true})}
  const memberCookie=(id,generation,kind)=>{
   const age=kind==='p'?43200:900;
   return cookie('admin',sign(['member',id,generation,kind].join('-'),age*1000),age);
@@ -179,7 +198,14 @@ export default async function handler(req,res){
   if(action==='password-login'){
    if(!passwordEnabled)throw fail(503,'Password sign-in is not configured.');
    const login=await passwordLogin(req.body||{},req);
-   memberRecord(await directory(),login.id);
+   // The optional day flag must never bypass approval or block a valid login
+   // if a concurrent Drive edit prevents us recording the day.
+   try{
+    await directory(reg=>recordDay(memberRecord(reg,login.id),'login'));
+   }catch(error){
+    if(error.status===403)throw error;
+    memberRecord(await directory(),login.id);
+   }
    res.setHeader('Set-Cookie',[memberCookie(login.id,login.generation,'p'),cookie('drive_repair','',0),cookie('oauth','',0)]);
    return res.json({ok:true});
   }
@@ -215,13 +241,34 @@ export default async function handler(req,res){
   const setup=!login.login_id?'setup':mode==='r'||!Number(login.ready)?'reset':'password';
   const status=row?.status!=='approved'?row?.status||'register':mode!=='p'?setup:connected?'active':'connect';
   return res.json({admin:connected,owner:false,scope:member,watermark,email:login.email,name:row?.name,
-   loginId:login.login_id,status,passwordEnabled});
+   loginId:login.login_id,status,passwordEnabled,
+   ...(connected?{usageSharing:row.usage===undefined?null:sharing(row)}:{})});
+ }
+ if(action==='usage-sharing'||action==='usage-day'){
+  if(method!=='POST')throw fail(405,'Use POST for this action.');
+  if(!origin||req.headers.origin!==origin||!member||req.headers['x-workspace']!==member)
+   throw fail(403,'Open your own workspace to continue.');
+  await requirePassword();
+  const setting=action==='usage-sharing',body=req.body??{};
+  if(typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==(setting?1:0)||
+     (setting&&typeof body.enabled!=='boolean'))throw fail(400,'Unexpected usage fields.');
+  const registry=await directory(reg=>{
+   const row=memberRecord(reg,member);
+   if(setting){
+    if(body.enabled&&(!row.stateId||!login.google_credential))throw fail(403,'Connect Drive first.');
+    return chooseSharing(row,body.enabled);
+   }
+   if(!row.stateId||!login.google_credential)throw fail(403,'Connect Drive first.');
+   return recordDay(row,'active');
+  });
+  return res.json({enabled:sharing(memberRecord(registry,member))});
  }
  if(action==='set-password'){
   await checkLogin();
   if(!['g','r'].includes(mode)||mode==='g'&&Number(login.ready))throw fail(403,'Verify with Google to reset your password.');
   memberRecord(await directory(),member);
-  const result=await setPassword(member,login,req.body||{});
+  const result=await setPassword(member,login,req.body||{},()=>
+   directory(reg=>{memberRecord(reg,member).shareVersion=randomBytes(16).toString('hex')}));
   res.setHeader('Set-Cookie',cookie('admin','',0));
   return res.json(result);
  }
@@ -367,7 +414,6 @@ export default async function handler(req,res){
   if(!recovery||req.headers.origin!==origin)throw fail(403,'Reconnect Drive as the owner in this browser first.');
   await token(recovery);return res.json({value:recovery});
  }
- if(action==='logout'&&method==='POST'){res.setHeader('Set-Cookie',[cookie('admin','',0),cookie('drive_repair','',0),cookie('gmail_oauth','',0),cookie('oauth','',0)]);return res.json({ok:true})}
  if(['device-exchange','device-refresh'].includes(action)&&method==='POST'){
   const key=verifyKey(action==='device-exchange'?'pair':'device',(req.headers.authorization||'').replace(/^Bearer /,''));
   return res.json(await devices(await token(),action,key,sign));
@@ -383,13 +429,24 @@ export default async function handler(req,res){
  const account=view?.account||(publicGet&&!req.query.mine?'owner':scope);
  const personal=account!=='owner';
  if(personal&&!view)await requirePassword();
- const registry=personal?await directory():null;
+ const registry=personal||view||action==='viewer-link'?await directory():null;
  const row=personal?memberRecord(registry,account):null;
- if(personal&&view&&(view.version||'')!==(row.shareVersion||''))throw fail(410,'This viewer link was revoked.');
+ const shareVersion=(personal?row.shareVersion:registry?.ownerShareVersion)||'';
+ if(view&&(view.version||'')!==shareVersion)throw fail(410,'This viewer link was revoked.');
  if(personal&&!row.stateId)throw fail(403,'Connect your Google Drive first.');
  if(action==='viewer-link'&&method==='POST'){
   if(!adminSession&&!member)throw fail(403,'Sign in through your browser to share.');
-  return res.json(issueViewer(account,origin,row?.shareVersion));
+  return res.json(issueViewer(account,origin,shareVersion));
+ }
+ if(action==='revoke-viewers'){
+  if(method!=='POST')throw fail(405,'Use POST to revoke viewer links.');
+  if(!adminSession&&!member)throw fail(403,'Sign in to manage viewer links.');
+  const replacement=randomBytes(16).toString('hex');
+  await directory(reg=>{
+   if(personal)memberRecord(reg,account).shareVersion=replacement;
+   else reg.ownerShareVersion=replacement;
+  });
+  return res.json({ok:true});
  }
  if(action==='mobile'&&method==='GET'){
   const key=(req.headers.authorization||'').replace(/^Bearer /,'');if(!valid(key,'phone'))throw fail(401,'Pair this device first.');
@@ -457,7 +514,7 @@ export default async function handler(req,res){
  }
  if(method==='PUT'&&action==='state'){
   const {state,revision}=req.body||{};
-  if(!revision||revision==='*'||!/^"[^"]+"$/.test(revision)||state?.version!==1||!Array.isArray(state.index)||!Array.isArray(state.tracker?.habits)||!['files','notes','goals','logs','announcements'].every(k=>Array.isArray(state.records?.[k])))throw fail(400,'Invalid workspace or revision.');
+  if(typeof revision!=='string'||!/^"[\x21\x23-\x7E]{1,512}"$/.test(revision)||state?.version!==1||!Array.isArray(state.index)||!Array.isArray(state.tracker?.habits)||!['files','notes','goals','logs','announcements'].every(k=>Array.isArray(state.records?.[k])))throw fail(400,'Invalid workspace or revision.');
   const previous=personal||state.tracker.tasks===undefined||state.tracker.planner===undefined?await latest():null;
   if(previous&&previous.revision!==revision)throw fail(409,'The workspace changed. Reload the latest save.');
   // Preserve fields absent from older Android builds on unrelated edits.

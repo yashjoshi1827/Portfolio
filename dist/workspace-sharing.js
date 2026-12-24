@@ -1,3 +1,4 @@
+import {activityOverview,bindActivityFilter} from './member-usage.js';
 import {call,flushWorkspace} from './studio-sync.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
@@ -18,7 +19,7 @@ export function confirmGoogle(action){
  dialog.setAttribute('aria-labelledby','consentTitle');
  dialog.setAttribute('aria-describedby','consentText');
  dialog.innerHTML='<div class="eyebrow">Personal Workspace</div><h2 id="consentTitle">'+esc(title)+'</h2>'+
-  '<p id="consentText">'+esc(notice)+'</p><p class="policy-info"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>'+
+  '<p id="consentText">'+esc(notice)+'</p><p class="policy-info"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a></p>'+
   '<form method="dialog" class="actions"><button class="button quiet" value="cancel" autofocus>Cancel</button>'+
   '<button class="button primary" value="continue">Continue to Google</button></form>';
  document.body.append(dialog);
@@ -69,7 +70,7 @@ export function bindCredentials(){
 export function requestPage(session){
  const extra={
   setup:['Create your login','Your request is approved. Choose your login ID and password, then sign in to connect Drive.'],
-  reset:['Reset your password','Google verified your account. Set a new password, then sign in again.'],
+  reset:['Reset your password','Google verified your account. Resetting ends earlier sessions and viewer links. Sign in again with the new password.'],
   password:['Member sign-in','Use your login ID and password to open your workspace.'],
   paused:['Access paused','Contact the site owner to resume your access. Your Drive files are unchanged.'],
   discontinued:['Access discontinued','Contact the site owner about reactivation. Your Drive files are unchanged.'],
@@ -92,7 +93,7 @@ export function requestPage(session){
   session.status==='connect'?'<a class="button primary" href="/api/portfolio?action=member-drive">Connect Google Drive</a>'+
    '<details class="consent-help"><summary>Google shows “Access blocked”?</summary><p>If Google says the app is being tested, ask the owner to add '+esc(session.email)+' to Google’s test users. Then retry here with that account. Your workspace approval stays in place.</p></details>':
   '<form class="identity access-form" id="requestForm"><p class="policy-info">The owner receives your verified email and both names to review this request.</p><label>Real name<input name="realName" autocomplete="name" maxlength="100" required></label><label>Display name<input name="name" maxlength="65" required></label><button class="button primary">Send request</button><p role="alert"></p></form>';
- return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button><p class="policy-info"><a href="/privacy.html">Privacy Policy</a></p></section></main>';
+ return '<main id="main" class="container section sign-in"><section class="panel"><div class="eyebrow">Personal Workspace</div><h1>'+heading[session.status]+'</h1><strong>'+esc(session.email)+'</strong><p>'+descriptions[session.status]+'</p>'+action+' <button class="button quiet" data-action="studio-signout">Sign out</button><p class="policy-info"><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a></p></section></main>';
 }
 export function bindRequest(){
  bindCredentials();
@@ -111,15 +112,29 @@ export function bindRequest(){
  };
 }
 export function sharePanel(){
- return '<section class="panel share-panel"><div><div class="eyebrow">Viewer mode</div><h2>Share your work</h2><p>Anyone with the link can view your selected projects, approved notes and shared files for 12 hours. Edits appear after Drive sync.</p></div><button class="button primary" id="generateViewer">Generate 12-hour link</button><div hidden id="viewerResult"><label>Viewer URL<input readonly type="url"></label><button class="button" type="button">Copy link</button></div><div role="status"></div></section>';
+ return '<section class="panel share-panel"><div><div class="eyebrow">Viewer mode</div><h2>Share your work</h2><p>Anyone with the link can view your selected projects, approved notes and shared files for 12 hours. Edits appear after Drive sync.</p></div><div class="actions"><button class="button primary" id="generateViewer">Generate 12-hour link</button><button class="button" type="button" id="revokeViewers">Revoke all viewer links</button></div><div hidden id="viewerResult"><label>Viewer URL<input readonly type="url"></label><button class="button" type="button">Copy link</button></div><div role="status"></div></section>';
 }
 export function bindShare(){
  const trigger=document.querySelector('#generateViewer');
  if(!trigger)return;
  const host=trigger.closest('section'),result=host.querySelector('#viewerResult'),status=host.querySelector('[role=status]');
  const input=result.querySelector('input'),copy=result.querySelector('button');
+ const revoke=host.querySelector('#revokeViewers');
+ const busy=value=>{trigger.disabled=value;revoke.disabled=value;copy.disabled=value};
+ revoke.onclick=async()=>{
+  if(!confirm('Revoke all viewer links for your workspace? This stops new requests through old links. Public pages, direct Drive shares and saved copies are unaffected.'))return;
+  busy(true);
+  status.textContent='Revoking viewer links…';
+  try{
+   await call('revoke-viewers','POST');
+   result.hidden=true;
+   input.value='';
+   status.textContent='All previous viewer links are revoked. You can generate a new link at any time.';
+  }catch(error){status.textContent=error.message}
+  finally{busy(false)}
+ };
  trigger.onclick=async()=>{
-  trigger.disabled=true;
+  busy(true);
   status.textContent='Checking Drive…';
   try{
    await flushWorkspace();
@@ -129,7 +144,7 @@ export function bindShare(){
    copy.textContent='Copy link';
    status.textContent='Expires '+time(data.expires);
   }catch(error){status.textContent=error.message}
-  finally{trigger.disabled=false}
+  finally{busy(false)}
  };
  copy.onclick=async()=>{
   try{await navigator.clipboard.writeText(input.value);copy.textContent='Copied'}
@@ -196,8 +211,9 @@ export async function bindRegister(modal){
    const open=r.kind==='writing'?'<button class="button small" data-read="'+i+'">Read</button>':'<a class="button small" target="_blank" rel="noopener noreferrer" href="/api/portfolio?'+esc(params)+'">Review file ↗</a>';
    return '<div class="review-row"><div><strong>'+esc(r.title)+'</strong><p>'+esc(applicant?.name)+' · '+esc(applicant?.email)+'</p></div><div class="actions">'+open+controls('note',i)+'</div></div>';
   });
-  host.innerHTML=senderPanel(gmail)+'<h3>Notes awaiting review ('+notes.length+')</h3>'+notes.join('')+'<h3>Registered users ('+rows.length+')</h3>'+
+  host.innerHTML=activityOverview(users)+senderPanel(gmail)+'<h3>Notes awaiting review ('+notes.length+')</h3>'+notes.join('')+'<h3>Registered users ('+rows.length+')</h3>'+
    (rows.length?rows.join(''):'<p>New account requests will appear here.</p>')+'<p role="alert"></p>';
+  bindActivityFilter(host);
   host.onclick=async e=>{
    const button=e.target.closest('button');
    if(!button)return;
@@ -208,7 +224,7 @@ export async function bindRegister(modal){
      if(!gmail.configured)return gmailSetup(modal,gmail);
      if(!await confirmGoogle('gmail'))return;
      await flushWorkspace();
-     if(/PortfolioStudioMobile\/4\.1\b/.test(navigator.userAgent)){
+     if(/PortfolioStudioMobile\/4\.[123]\b/.test(navigator.userAgent)){
       location.assign('/api/portfolio?action=gmail-connect');
       return;
      }
@@ -229,7 +245,7 @@ export async function bindRegister(modal){
       pause:'Pause access until you reactivate this member? Existing sessions and viewer links will stop working.',
       discontinue:'Discontinue access and keep this entry for future reactivation? Existing sessions and viewer links will stop working.',
       resume:'Reactivate access? The member will need to sign in again.',
-      reset:'Invalidate the password and all sign-ins? The member will need to verify with Google and set a new password.'
+      reset:'Invalidate the password, existing sign-ins and viewer links? The member will need to verify with Google and set a new password.'
      };
      if(!confirm(u.email+'\\n\\n'+explain[op]))return;
      await call('manage-account','POST',{id:u.id,operation:op});

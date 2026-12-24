@@ -37,7 +37,8 @@ globalThis.fetch=async (input,init={})=>{
   if(refresh)assert.equal(refresh,'new-private-grant');
   return json({access_token:'new-access',expires_in:3600,refresh_token:'new-private-grant',scope:scope?'openid email https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file':'openid email'});
  }
- if(u.hostname==='upload.example'){
+ if(u.hostname==='www.googleapis.com'&&args.get('upload_id')==='test'){
+  assert.equal(init.redirect,'error');
   assert.equal(method,'PUT');assert.equal(await new Response(init.body).text(),'older PDF');transfers++;return json({id:'visible-copy'});
  }
  assert.equal(init.headers.Authorization,'Bearer new-access');
@@ -65,7 +66,7 @@ globalThis.fetch=async (input,init={})=>{
   return json({parents:['previous'],appProperties:{studioItem:createHash('sha256').update('original:lesson').digest('hex')}});
  }
  if(u.pathname.endsWith('/previous'))return json({appProperties:managed?{studioFolder:'managed'}:{}});
- if(args.get('uploadType')==='resumable')return new Response('',{headers:{location:'https://upload.example/task'}});
+ if(args.get('uploadType')==='resumable')return new Response('',{headers:{location:'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=test'}});
  if(method==='POST'){
   const data=JSON.parse(init.body);
   if(data.name.startsWith('studio-grant-'))return json({id:'grant'});

@@ -22,6 +22,8 @@ const {storeGrant,beginUpload}=await import('../lib/drive-folders.js');
 const meta={name:'Class 1.pdf',id:'unique',type:'application/pdf',path:['Notes','ECE','Antenna','Unit 1']};
 try {
  let grant, parent, names=[];
+ const safeUpload='https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=test';
+ let location=safeUpload;
  globalThis.fetch=async (u,init)=>{
    const url=new URL(u);
    if(url.hostname==='oauth2.googleapis.com'){
@@ -41,9 +43,14 @@ try {
      return Response.json({id:parent});
    }
    assert.equal(data.parents[0],parent);
-   return new Response('',{headers:{location:'https://example.org/resumable'}});
+   assert.equal(init.redirect,'error');
+   return new Response('',{headers:{location}});
  };
  parent='appDataFolder';
+ for(location of ['invalid',safeUpload.replace('https:','http:'),safeUpload.replace('googleapis.com','example.org'),safeUpload.split('?')[0]]){
+  await assert.rejects(()=>beginUpload('original',meta),/Could not start Drive upload/);
+ }
+ location=safeUpload;
  assert.equal((await beginUpload('original',meta)).visible,false);
  await storeGrant('original',{refresh_token:'private-test-grant',scope:'https://www.googleapis.com/auth/drive.file'});
  assert.ok(!grant.includes('private-test-grant'));
